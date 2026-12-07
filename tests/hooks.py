@@ -117,15 +117,15 @@ def test_init(tmp, tool):
     run(tmp, "git", "init", "-qb", "main", empty)
     assert {entry.name for entry in empty.iterdir()} == {".git"}
     before = snapshot(empty)
-    paths = ["records/docbokki.toml", "records/README.md", "records/index.md", "records/.gitattributes"]
+    paths = ["docs/docbokki.toml", "docs/index.md", "docs/.gitattributes"]
     assert run(empty, *tool, "init", "--dry-run").splitlines() == [f"Would create {p}" for p in paths]
     assert snapshot(empty) == before
     assert run(empty, *tool, "init").splitlines() == [f"Created {p}" for p in paths]
     after = snapshot(empty)
-    assert set(after) - set(before) == {"records", *paths}
+    assert set(after) - set(before) == {"docs", *paths}
     assert all(after[p] == value for p, value in before.items())
-    assert "](index.md)" in (empty / paths[1]).read_text()
-    idx = empty / paths[2]
+    assert not (empty / "docs/README.md").exists()
+    idx = empty / paths[1]
     assert "No documents registered." in idx.read_text()
     assert run(empty, *tool, "init") == "Already initialized." and snapshot(empty) == after
     assert run(empty, *tool, "check") == "OK: 0 records"
@@ -136,10 +136,9 @@ def test_init(tmp, tool):
     assert run(empty, *tool, "check") == "OK: 1 records"
     feature = "features/F-00001/F-00001-wheel-install.md"
     assert f']({feature} "F-00001")' in idx.read_text()
-    assert (empty / "records" / feature).read_text().strip() == run(empty, *tool, "show", "F-00001")
+    assert (empty / "docs" / feature).read_text().strip() == run(empty, *tool, "show", "F-00001")
     assert sorted(x.name for x in idx.parent.iterdir()) == [
         ".gitattributes",
-        "README.md",
         "docbokki.toml",
         "features",
         "index.md",
@@ -152,13 +151,13 @@ def test_init(tmp, tool):
     assert '](terms/T-00001-wheel.md#definition "T-00001")' in idx.read_text()
     correct = idx.read_bytes()
     idx.write_text("stale index")
-    run(empty, "git", "add", "records")
+    run(empty, "git", "add", "docs")
     idx.write_bytes(correct)
-    run(empty, *tool, "check", "--staged", error="records/index.md")
+    run(empty, *tool, "check", "--staged", error="docs/index.md")
     run(empty, "git", "add", idx)
     assert run(empty, *tool, "check", "--staged") == "OK: 2 records"
     print(
-        "PASS installed wheel initializes exactly four files, previews without writes and repeats unchanged"
+        "PASS installed wheel initializes exactly three files, previews without writes and repeats unchanged"
     )
     print("PASS first Feature, retitle and Term links resolve; staged validator detects stale index")
 
@@ -168,7 +167,7 @@ def test_init_conflicts(tmp, tool):
     run(tmp, "git", "init", "-qb", "main", repo)
     before = snapshot(repo)
     run(tmp, *tool, "init", error="not a git repository")
-    directory = repo / "records"
+    directory = repo / "docs"
     directory.mkdir()
     run(directory, *tool, "init", error="worktree root")
     directory.rmdir()
@@ -181,22 +180,25 @@ def test_init_conflicts(tmp, tool):
         assert directory.readlink() == tmp
     directory.unlink()
     directory.mkdir()
-    (directory / "README.md").write_text("Existing register or notes")
+    manual = directory / "README.md"
+    manual.write_text("Existing human documentation")
+    (directory / "index.md").write_text("Human-owned index")
     saved = snapshot(repo)
     for extra in ([], ["--dry-run"]):
-        run(repo, *tool, "init", *extra, error="conflict at records")
+        run(repo, *tool, "init", *extra, error="conflict at docs/index.md")
         assert snapshot(repo) == saved
-    run(repo, "git", "add", "records")
-    (directory / "README.md").unlink()
+    run(repo, "git", "add", "docs")
+    (directory / "index.md").unlink()
     saved = snapshot(repo)
-    run(repo, *tool, "init", error="tracked files")
+    run(repo, *tool, "init", error="tracked")
     assert snapshot(repo) == saved
-    run(repo, "git", "rm", "--cached", "-q", "records/README.md")
+    run(repo, "git", "rm", "--cached", "-q", "docs/index.md")
     run(repo, *tool, "init")
+    assert manual.read_text() == "Existing human documentation"
     assert unrelated.read_text() == "Keep this project entry."
     (directory / "index.md").unlink()
     saved = snapshot(repo)
-    run(repo, *tool, "init", error="records/index.md")
+    run(repo, *tool, "init", error="docs/index.md")
     assert saved == snapshot(repo)
     print(
         "PASS conflicts, partial scaffolds, staged-only files, symlinks and invalid roots leave data intact"
@@ -208,7 +210,7 @@ def test_wheel_worktrees(tmp, tool):
     run(tmp, "git", "init", "-qb", "main", main)
     run(main, "git", "config", "--local", "core.autocrlf", "true")
     run(main, *tool, "init")
-    run(main, "git", "add", "records")
+    run(main, "git", "add", "docs")
     run(main, "git", "commit", "-qm", "Initialize register")
     run(main, "git", "worktree", "add", "-qb", "topic", topic)
 
@@ -221,7 +223,7 @@ def test_wheel_worktrees(tmp, tool):
     assert sorted(assigned) == [f"T-{n:05}" for n in range(1, 9)]
     for repo in (main, topic):
         assert run(repo, *tool, "check") == "OK: 4 records"
-        assert len(list((repo / "records/terms").glob("*.md"))) == 4
+        assert len(list((repo / "docs/terms").glob("*.md"))) == 4
     print("PASS concurrent installed-wheel processes in linked worktrees allocate eight distinct IDs")
 
 
@@ -230,6 +232,13 @@ def test_lf_checkout(tmp, tool):
     run(tmp, "git", "init", "-qb", "main", main)
     run(main, "git", "config", "--local", "core.autocrlf", "true")
     run(main, *tool, "init")
+    # Exercise the original v1 layout as well as the new docs layout in test_wheel_worktrees.
+    (main / "docs").rename(main / "records")
+    folder = main / "records"
+    (folder / "docbokki.toml").write_text("register_version = 1\n")
+    (folder / "README.md").write_text("# Project documents\n\nBrowse the [document index](index.md).\n")
+    attrs_file = folder / ".gitattributes"
+    attrs_file.write_bytes(attrs_file.read_bytes() + b"/README.md text eol=lf\n")
     for kind in ("feature", "decision", "term"):
         run(main, *tool, "new", kind, "--title", "Checkout", "--text", "Exact bytes.")
     run(main, *tool, "link", "F-00001", "T-00001")
@@ -283,9 +292,163 @@ def test_lf_checkout(tmp, tool):
     )
 
 
+def test_mixed_docs(tmp, tool):
+    repo = tmp / "mixed"
+    run(tmp, "git", "init", "-qb", "main", repo)
+    docs = repo / "docs"
+    (docs / "terms").mkdir(parents=True)
+    manual = docs / "README.md"
+    manual.write_bytes(b"Hand-written README.\r\n")
+    guide = docs / "terms" / "guide.bin"
+    guide.write_bytes(bytes(range(256)))
+    docs.joinpath("pointer").symlink_to("README.md")
+
+    def unmanaged():
+        return [
+            (p.lstat().st_ino, p.lstat().st_mtime_ns, p.read_bytes())
+            for p in (manual, guide, docs / "pointer")
+        ]
+
+    before = unmanaged()
+    from docbokki.project import LF_RULES
+
+    attrs = docs / ".gitattributes"
+    custom_rules = b"*.bin -text\n"
+    attrs.write_bytes(custom_rules)
+    run(repo, *tool, "init", error="conflict at docs/.gitattributes")
+    assert not (docs / "docbokki.toml").exists() and attrs.read_bytes() == custom_rules
+    attrs.write_bytes(custom_rules + LF_RULES)
+    attr_stat = attrs.stat()
+    run(repo, *tool, "init")
+    assert attrs.read_bytes() == custom_rules + LF_RULES and attrs.stat().st_ino == attr_stat.st_ino
+    run(repo, *tool, "new", "decision", "--title", "Use Git", "--text", "Keep provenance.")
+    run(
+        repo,
+        *tool,
+        "new",
+        "feature",
+        "--title",
+        "Example",
+        "--text",
+        "Check the [guide](../../terms/guide.bin).",
+    )
+    assert run(repo, *tool, "init") == "Already initialized."
+    assert unmanaged() == before
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Start a mixed documentation tree")
+    other = tmp / "other-docs"
+    run(tmp, "git", "clone", "-q", "--no-local", repo, other)
+    for work, title in ((repo, "First"), (other, "Second")):
+        assert run(work, *tool, "new", "term", "--title", title, "--text", title) == "T-00001"
+        run(work, *tool, "link", "F-00001", "T-00001")
+        run(work, "git", "add", "docs")
+        run(work, "git", "commit", "-qm", "Register a local definition")
+    run(repo, "git", "fetch", "-q", other, "main:refs/heads/other")
+    run(repo, *tool, "check-merge", "other", error="independent allocations")
+    assert run(repo, *tool, "renumber-draft", "T-00001", "--against", "other") == "T-00001 -> T-00002"
+    run(repo, *tool, "state", "F-00001", "active")
+    index = (docs / "index.md").read_text()
+    assert index.index("## Features") < index.index("## Decisions") < index.index("## Terms")
+    for entry in ("F-00001", "D-00001", "T-00002", "— active", "— proposed", "— draft"):
+        assert entry in index
+    assert "T-00001" not in index
+    assert "T-00002-first.md#definition" in run(repo, *tool, "show", "F-00001")
+    assert unmanaged() == before
+    run(repo, "git", "add", "docs")
+    run(repo, *tool, "check", "--staged")
+    run(repo, "git", "commit", "-qm", "Repair the draft allocation")
+    run(repo, *tool, "check-merge", "other")
+    marker = repo / "records/docbokki.toml"
+    marker.parent.mkdir()
+    marker.write_text("register_version = 1\n")
+    run(repo, *tool, "check", error="ambiguous register")
+    run(repo, *tool, "init", "--dry-run", error="ambiguous register")
+    run(repo, "git", "add", marker)
+    marker.unlink()
+    assert run(repo, *tool, "check") == "OK: 3 records"
+    run(repo, *tool, "check", "--staged", error="ambiguous register")
+    run(repo, "git", "rm", "--cached", "-q", marker)
+    (docs / ".gitattributes").unlink()
+    run(repo, *tool, "check", error="docs/.gitattributes")
+    assert unmanaged() == before
+    print(
+        "PASS mixed docs, grouped status index, legacy marker ambiguity, staged selection and safe draft renumber"
+    )
+
+
+def test_init_recovery(tmp, tool):
+    from unittest.mock import patch
+
+    from docbokki.documents import DOCS
+    from docbokki.project import scaffold_contents
+    from docbokki.transactions import apply_changes, journal_path
+
+    repo = tmp / "interrupted"
+    run(tmp, "git", "init", "-qb", "main", repo)
+    folder = repo / "docs"
+    folder.mkdir()
+    guide = folder / "README.md"
+    guide.write_text("Manual content")
+    files = scaffold_contents(DOCS, {})
+    with patch("docbokki.transactions.recover", side_effect=InterruptedError):
+        try:
+            apply_changes(repo, {p: (None, data) for p, data in files.items()})
+        except InterruptedError:
+            pass
+    # Simulate a process exit after the first destination was installed.
+    (folder / "docbokki.toml").write_bytes(files[DOCS / "docbokki.toml"])
+    (folder / "index.md").write_text("A concurrent, unrelated edit")
+    guide.write_text("Updated during interruption")
+    run(repo, *tool, "init", "--dry-run", error="pending transaction")
+    run(repo, *tool, "init", error="changed during pending transaction")
+    assert (folder / "index.md").read_text() == "A concurrent, unrelated edit"
+    (folder / "index.md").unlink()
+    assert run(repo, *tool, "init") == "Already initialized."
+    assert not journal_path(repo).exists() and guide.read_text() == "Updated during interruption"
+    assert run(repo, *tool, "check") == "OK: 0 records"
+    print("PASS interrupted per-file publication recovers and refuses a conflicting external write")
+
+
+def test_docs_commit_hook(tmp, tool):
+    repo = tmp / "docs-hook"
+    run(tmp, "git", "clone", "--quiet", "--no-local", PROJECT, repo)
+    source = run(repo, "git", "rev-parse", "HEAD")
+    run(repo, "git", "switch", "--orphan", "docs-hook")
+    run(
+        repo,
+        "git",
+        "checkout",
+        source,
+        "--",
+        ".githooks",
+        "scripts",
+        "src",
+        ".gitignore",
+        "ruff.toml",
+        "uv.lock",
+        "pyproject.toml",
+        ".python-version",
+        "LICENSE",
+    )
+    run(repo, "scripts/install-hooks")
+    run(repo, *tool, "init")
+    run(repo, *tool, "new", "feature", "--title", "Docs hook", "--text", "Check the staged index.")
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Initialize docs register")
+    index = repo / "docs/index.md"
+    good = index.read_bytes()
+    index.write_text("Stale index")
+    run(repo, "git", "add", index)
+    index.write_bytes(good)
+    run(repo, "git", "commit", "-qm", "Reject stale staged docs", error="docs/index.md")
+    run(repo, "git", "add", index)
+    assert run(repo, *tool, "check", "--staged") == "OK: 1 records"
+    print("PASS tracked commit hook accepts a docs register and rejects a stale staged index")
+
+
 def test_distribution(tmp, repo):
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
-    assert version == "docbokki 0.3.3rc1"
+    assert version == "docbokki 0.3.3rc2"
     run(repo, "uv", "build", "--out-dir", tmp / "dist")
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
@@ -306,6 +469,9 @@ def test_distribution(tmp, repo):
         run(tmp, *tool, removed, error="invalid choice")
     test_init(tmp, tool)
     test_init_conflicts(tmp, tool)
+    test_init_recovery(tmp, tool)
+    test_docs_commit_hook(tmp, tool)
+    test_mixed_docs(tmp, tool)
     test_wheel_worktrees(tmp, tool)
     test_lf_checkout(tmp, tool)
     print("PASS root checkout and uvx-installed wheel use the same CLI version")

@@ -26,7 +26,7 @@ uv tool install --python 3.13 .
 docbokki --version
 ```
 
-If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc1-py3-none-any.whl` with its actual path.
+If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc2-py3-none-any.whl` with its actual path.
 
 For agents, copy [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, keeping the basename `docbokki`. It contains the [instructions](.agents/skills/docbokki/SKILL.md) and workflow reference. Make the installed `docbokki` command available on the agent’s PATH. From the target Git worktree root, run:
 
@@ -38,11 +38,20 @@ docbokki check
 docbokki show F-00001
 ```
 
-From the root of a new Git worktree, `init` creates four files under `records/`. Its local `.gitattributes` keeps the formal records and scaffold files on LF when Git checks them out. The project config in `docbokki.toml` identifies the register format. Open `README.md` there and follow its link to the generated `index.md`. The first `new feature` creates its own directory and updates the index. Decision and Term directories appear on first use. Commit the scaffold and record changes together when ready.
+From the Git worktree root, `init` creates three files under `docs/`:
 
-`init --dry-run` lists the same files without writing. Repeating `init` verifies the scaffold and leaves it untouched. Existing project files outside `records/` are compatible. A partial scaffold or a pre-existing register without the config produces a conflict. Earlier registers, including this repository’s, can continue using their existing commands. Hooks are a separate opt-in for contributors.
+```text
+docs/
+├── docbokki.toml
+├── index.md
+└── .gitattributes
+```
 
-The CLI maintains the index when documents are created, retitled or renumbered. If a merge changes the document list, regenerate the index from the resolved records with `docbokki list --markdown > records/index.md`, then run `docbokki check` and stage the result.
+Open `docs/index.md` to browse Features, Decisions and Terms by ID, title and state. Their directories appear on first registration. You can link to the index from a human-written README. Guides and other project files stay in place.
+
+Use `init --dry-run` to preview the paths. Repeating `init` verifies the scaffold. An existing unmanaged index, conflicting attributes or a partial register produces an error before installation. Inspect the named paths and reconcile conflicts explicitly. Existing custom attributes can be retained by appending the generated scoped LF rules to them before initialization. Staged changes and both register markers are checked. The scoped attributes keep managed files on LF.
+
+Existing version 1 and pre-scaffold `records/` registers keep their paths, IDs and approvals. Use `new` directly in a legacy register. New projects should run `init` first. If both roots contain register data, resolve the ambiguity before continuing. After a merge, regenerate a managed index from resolved records with `docbokki list --markdown`, review the output and save it at the existing index path. Run `docbokki check` and stage the result.
 
 Use a full Git history. Docbokki writes formal files as UTF-8 with LF line endings. For a register created with an older CLI or directly with `new`, follow the [LF checkout instructions](.agents/skills/docbokki/references/records.md#lf-checkouts-and-existing-registers) before creating another worktree on a machine that converts line endings. A first installation may download Python and dependencies. The historical 0.3.2 wheel passed Linux and native Windows 11 verification. The 0.3.3rc1 candidate adds validation of archived schema-2 sources in a SHA-256 import.
 
@@ -60,7 +69,7 @@ uv run --locked docbokki check
 uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 uv build
-uvx --from ./dist/docbokki-0.3.3rc1-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.3.3rc2-py3-none-any.whl docbokki --version
 ```
 
 The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. A local wheel can be installed before any package index release.

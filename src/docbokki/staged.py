@@ -4,15 +4,15 @@ import os
 import subprocess
 from pathlib import Path
 
-from .documents import KIND, UID, decode, encoded, location, path_uid, require
+from .documents import DOCS, KIND, UID, decode, encoded, location, path_uid, require
 from .identity import git
-from .project import FILES, validate_scaffold
+from .project import KINDS, scaffold_contents, validate_scaffold
 
 
-def read_staged(root, validate):
-    tree = git(root, "write-tree")
+def read_staged(root, tree, register, validate):
+    files = scaffold_contents(register, {})
     result = subprocess.run(
-        ["git", "-C", root, "ls-tree", "-rz", tree, "--", "records"], capture_output=True, check=True
+        ["git", "-C", root, "ls-tree", "-rz", tree, "--", register], capture_output=True, check=True
     )
     index, directories = {}, set()
     scaffold = {}
@@ -23,13 +23,15 @@ def read_staged(root, validate):
         path = Path(os.fsdecode(name))
         parts = path.parts
         require(len(parts) >= 2, "records must be a directory")
-        if path in FILES:
+        if path in files:
             mode, _, obj = info.split()
             require(mode in (b"100644", b"100755"), f"expected regular file {path}")
             scaffold[path] = subprocess.check_output(["git", "-C", root, "cat-file", "blob", obj])
-        if parts[1] not in ("features", "decisions", "terms"):
+        if parts[1] not in KINDS:
             continue
         require(len(parts) >= 3, f"invalid register directory {path}")
+        if register == DOCS and not UID.match(parts[2]):
+            continue
         if parts[1] == "features":
             owner = parts[2]
             require(
@@ -48,7 +50,9 @@ def read_staged(root, validate):
         data = subprocess.check_output(["git", "-C", root, "cat-file", "blob", obj])
         record = decode(data)
         require(
-            record.get("uid") == uid and record.get("type") == KIND[uid[0]] and location(record) == path,
+            record.get("uid") == uid
+            and record.get("type") == KIND[uid[0]]
+            and location(record, register) == path,
             f"{path}: staged filename and metadata disagree",
         )
         if record.get("approval") is not None:
@@ -63,6 +67,6 @@ def read_staged(root, validate):
         return row.startswith(("100644 blob ", "100755 blob "))
 
     for record in index.values():
-        validate(root, record, index, staged_file=local_file)
-    validate_scaffold(scaffold, index)
+        validate(root, record, index, register, staged_file=local_file)
+    validate_scaffold(scaffold, index, register)
     return index

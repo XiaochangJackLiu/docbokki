@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .documents import (
     KIND,
+    LEGACY,
     PREFIX,
     add_reference,
     convert,
@@ -60,6 +61,7 @@ def issued_ids(root):
         "--no-renames",
         "--",
         "records",
+        "docs",
     )
     return {uid for name in names.splitlines() if (uid := path_uid(name))}
 
@@ -136,6 +138,7 @@ def preserve_approval(root, uid, entry, current):
 class Entry:
     birth: str
     blob: str
+    register: Path = LEGACY
 
 
 def collisions(left, right):
@@ -175,7 +178,16 @@ def history(root, tip):
     # Git rewrites parents to record-changing ancestors. Include all sides of merges,
     # including merges that chose one parent's exact tree.
     lines = git(
-        root, "rev-list", "--reverse", "--topo-order", "--parents", "--full-history", tip, "--", "records"
+        root,
+        "rev-list",
+        "--reverse",
+        "--topo-order",
+        "--parents",
+        "--full-history",
+        tip,
+        "--",
+        "records",
+        "docs",
     ).splitlines()
     view = {}
     for line in lines:
@@ -188,7 +200,7 @@ def history(root, tip):
             for right in trees[i + 1 :]:
                 compatible(root, left, right)
         view = {}
-        raw = git(root, "ls-tree", "-r", commit, "--", "records")
+        raw = git(root, "ls-tree", "-r", commit, "--", "records", "docs")
         for row in raw.splitlines():
             meta, name = row.split("\t", 1)
             uid = path_uid(name)
@@ -201,11 +213,13 @@ def history(root, tip):
                     and record.get("uid") == uid
                     and record.get("type") == KIND[uid[0]]
                     and meta.split()[0] in ("100644", "100755")
-                    and location(record).as_posix() == name,
+                    and location(record, Path(name.split("/")[0])).as_posix() == name,
                     f"{uid}: committed file does not match its identity",
                 )
                 old = next((tree[uid] for tree in trees if uid in tree), None)
-                view[uid] = Entry(old.birth if old else commit, blob)
+                register = Path(name.split("/")[0])
+                require(not old or old.register == register, f"{uid}: register root changed")
+                view[uid] = Entry(old.birth if old else commit, blob, register)
         for tree in trees:
             for uid, entry in tree.items():
                 new = view.get(uid)
@@ -243,7 +257,7 @@ def checked_parents(root):
             for parent in parents:
                 compatible(root, parent, incoming)
             parents.append(incoming)
-    require(not git(root, "ls-files", "-u", "--", "records"), "unresolved record conflicts")
+    require(not git(root, "ls-files", "-u", "--", "records", "docs"), "unresolved record conflicts")
     return parents
 
 
@@ -265,4 +279,4 @@ def validate_branch_links(root, view, tip=None):
         for target in record.get("links", []):
             require(target in view, f"{uid}: unresolved branch-local link to {target}")
         if record.get("schema") == 3:
-            validate_references(record, index, local_file)
+            validate_references(record, index, local_file, view[uid].register)
