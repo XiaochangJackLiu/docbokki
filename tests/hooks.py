@@ -30,6 +30,7 @@ def run(repo, *args, error=None):
 
 
 def test_commits(repo):
+    register = "docs" if (repo / "docs/docbokki.toml").is_file() else "records"
     run(repo, "scripts/install-hooks")
     assert run(repo, "git", "config", "--local", "core.hooksPath") == ".githooks"
     fixture = run(
@@ -45,10 +46,10 @@ def test_commits(repo):
         "--text",
         "An isolated fixture definition.",
     )
-    run(repo, "git", "add", "records")
+    run(repo, "git", "add", register)
     run(repo, "git", "commit", "-qm", "Prepare disposable approval fixture")
     run(repo, "uv", "run", "--locked", "docbokki", "state", fixture, "active", "--reviewed", "HEAD")
-    run(repo, "git", "add", "records")
+    run(repo, "git", "add", register)
     run(repo, "git", "commit", "-qm", "Review disposable fixture")
     before = run(repo, "git", "rev-parse", "HEAD")
     probe = repo / "probe.py"
@@ -65,7 +66,7 @@ def test_commits(repo):
     probe.write_text("value = 1\n")
     run(repo, "git", "add", "probe.py")
 
-    feature = next((repo / "records/features/F-00001").glob("*.md"))
+    feature = next((repo / register / "features/F-00001").glob("*.md"))
     good = feature.read_bytes()
     bad = good.replace(b"acceptance-evidence.md#definition", b"missing.md#definition")
     assert bad != good
@@ -81,7 +82,7 @@ def test_commits(repo):
     run(repo, "git", "add", marker)
     run(repo, "git", "commit", "-qm", "Conflict marker", error="conflict marker")
     run(repo, "git", "rm", "-q", "-f", marker)
-    approved = next((repo / "records/terms").glob(f"{fixture}-*.md"))
+    approved = next((repo / register / "terms").glob(f"{fixture}-*.md"))
     original = approved.read_bytes()
     tampered = original.replace(b"An isolated fixture", b"A changed fixture")
     assert tampered != original

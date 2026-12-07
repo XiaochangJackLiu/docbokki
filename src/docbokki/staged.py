@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 from .documents import DOCS, UID, decode, encoded, formal_name, kind_of, location, path_uid, require
-from .identity import git
+from .git import git
 from .project import KINDS, scaffold_contents, validate_scaffold
 
 

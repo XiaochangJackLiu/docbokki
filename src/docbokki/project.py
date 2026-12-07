@@ -1,12 +1,23 @@
 """Select a register and manage its versioned scaffold in a worktree or Git index."""
 
 import os
+import stat
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .documents import DOCS, FOLDERS, LEGACY, document_href, formal_name, link_label, require
-from .identity import head
+from .documents import (
+    DOCS,
+    FOLDERS,
+    LEGACY,
+    decode,
+    document_href,
+    formal_name,
+    link_label,
+    path_uid,
+    require,
+)
+from .git import git, head, parent_revisions
 from .transactions import apply_changes
 
 CONFIG = "docbokki.toml"
@@ -82,7 +93,7 @@ def discover(root, *, tree=None, initializing=False, incoming=False):
 
     candidates = visible | previous
 
-    def marked(base):
+    def marked(base, candidates):
         return (
             base / CONFIG in candidates
             or any(p.parts[0] == str(base) and reserved(p) for p in candidates)
@@ -91,7 +102,14 @@ def discover(root, *, tree=None, initializing=False, incoming=False):
             or (base == DOCS and content(base / ATTRIBUTES) == LF_RULES)
         )
 
-    roots = [base for base in (LEGACY, DOCS) if marked(base)]
+    roots = [base for base in (LEGACY, DOCS) if marked(base, candidates)]
+    if len(roots) == 2 and tip and not incoming and marked(DOCS, visible) and not marked(LEGACY, visible):
+        parents = parent_revisions(root)
+        if len(parents) == 1:
+            verify_relocation(root, tip, tree)
+        else:
+            verify_relocation_merge(root, parents, tree)
+        return DOCS
     require(len(roots) < 2, "ambiguous register: both records/ and docs/ contain register data")
     if roots:
         base = roots[0]
@@ -181,6 +199,113 @@ def validate_scaffold(files, records, register):
             )
             continue
         require(current == data, f"conflict at {path}: missing, modified or out of date")
+
+
+REDIRECT = b"# Document register\n\nBrowse the [document index](../docs/index.md).\n"
+
+
+def relocated_descendant(root, tips):
+    """A legacy ancestor can adopt the audited register of its own descendant."""
+    require(len(tips) == 2, "relocation integration requires two branch tips")
+    common = git(root, "merge-base", *tips)
+    require(common in tips, "incompatible register roots: legacy branch has independent changes")
+    descendant = tips[1] if tips[0] == common else tips[0]
+    require(
+        discover(root, tree=common, incoming=True) == LEGACY
+        and discover(root, tree=descendant, incoming=True) == DOCS,
+        "incompatible register roots: expected a relocated descendant",
+    )
+    return descendant
+
+
+def verify_relocation_merge(root, parents, tree=None):
+    source = relocated_descendant(root, parents)
+    delta = git(
+        root,
+        "diff",
+        "--no-ext-diff",
+        "--name-only",
+        source,
+        *([tree] if tree else []),
+        "--",
+        "docs",
+        "records",
+    )
+    require(not delta, "integration must preserve the relocated register tree from its verified branch")
+    if tree is None:
+        raw = subprocess.check_output(
+            ["git", "-C", root, "ls-files", "--others", "--exclude-standard", "-z", "--", "docs", "records"]
+        )
+        require(
+            not any(reserved(Path(os.fsdecode(name))) for name in raw.split(b"\0") if name),
+            "unexpected untracked formal file during relocation integration",
+        )
+
+
+def verify_relocation(root, before, after=None):
+    """Recognize the isolated, one-way move of a pre-scaffold register by its complete diff."""
+
+    def git_bytes(*args):
+        return subprocess.check_output(["git", "-C", root, *args])
+
+    def changed(*args):
+        return {Path(os.fsdecode(name)) for name in git_bytes(*args).split(b"\0") if name}
+
+    previous = names_at(root, before)
+    old = {p for p in previous if p.parts[0] == str(LEGACY) and path_uid(str(p))}
+    require(
+        old and not any(p in previous for p in scaffold_contents(LEGACY, {})),
+        "ambiguous register: relocation requires a pre-scaffold records/ register",
+    )
+    records = {}
+    expected = {}
+    for path in sorted(old):
+        uid = path_uid(str(path))
+        require(path.suffix == ".md" and uid not in records, "relocation requires unique Markdown records")
+        row = git_bytes("--literal-pathspecs", "ls-tree", before, "--", path.as_posix())
+        require(row.startswith(b"100644 blob "), "relocation requires regular non-executable sources")
+        data = git_bytes("cat-file", "blob", f"{before}:{path.as_posix()}")
+        records[uid] = decode(data)
+        expected[DOCS / path.relative_to(LEGACY)] = data
+    expected.update(scaffold_contents(DOCS, records))
+    expected[LEGACY / ENTRY] = REDIRECT
+    require(not previous.intersection(expected), "relocation destination already tracked")
+    actual = changed(
+        "diff",
+        "--no-ext-diff",
+        "--no-renames",
+        "--name-only",
+        "-z",
+        before,
+        *([after] if after else []),
+        "--",
+    )
+    if not after:
+        untracked = changed("ls-files", "--others", "--exclude-standard", "-z", "--", "docs", "records")
+        actual.update(p for p in untracked if p in expected or reserved(p))
+    require(
+        actual == old | expected.keys(),
+        "relocation must move every formal file alone, with scaffold and redirect",
+    )
+    if not after:
+        require(
+            all(not (root / p).exists() and not (root / p).is_symlink() for p in old), "legacy copy remains"
+        )
+    for path, data in expected.items():
+        if after:
+            row = git_bytes("--literal-pathspecs", "ls-tree", after, "--", path.as_posix())
+            require(row.startswith(b"100644 blob "), f"relocation requires regular file {path}")
+            target = git_bytes("cat-file", "blob", f"{after}:{path.as_posix()}")
+        else:
+            file = root / path
+            require(
+                all(not (root / p).is_symlink() for p in (path, *path.parents))
+                and file.is_file()
+                and not file.stat().st_mode & stat.S_IXUSR,
+                f"relocation requires regular file {path}",
+            )
+            target = file.read_bytes()
+        require(target == data, f"relocation changed bytes at {path}")
 
 
 def initialize(root, dry_run, read_all):

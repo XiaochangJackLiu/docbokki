@@ -31,6 +31,7 @@ from .documents import (
     validate_design_links,
     validate_references,
 )
+from .git import git, parent_revisions
 from .identity import (
     DRAFT,
     allocate,
@@ -38,7 +39,6 @@ from .identity import (
     checked_parents,
     collisions,
     compatible,
-    git,
     history,
     preserve_approval,
     revision,
@@ -54,8 +54,10 @@ from .project import (
     initialize,
     lf_guidance,
     read_scaffold,
+    relocated_descendant,
     render_index,
     validate_scaffold,
+    verify_relocation_merge,
 )
 from .staged import read_staged
 from .transactions import apply_changes, journal_path, recover
@@ -286,8 +288,28 @@ def validate_approval(root, record, register):
         and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in receipt.values()),
         "missing version approval",
     )
-    path = location(record, register)
-    blob = git(root, "rev-parse", "--verify", f"{receipt['commit']}:{path.as_posix()}")
+    commit = receipt["commit"]
+    tips = parent_revisions(root)
+    ancestors = [
+        tip
+        for tip in tips
+        if subprocess.run(
+            ["git", "-C", root, "merge-base", "--is-ancestor", commit, tip], capture_output=True
+        ).returncode
+        == 0
+    ]
+    require(ancestors, "approval revision must be an ancestor")
+    reviewed = history(root, commit).get(record["uid"])
+    require(
+        reviewed is not None
+        and any(
+            (entry := history(root, tip).get(record["uid"])) and entry.birth == reviewed.birth
+            for tip in ancestors
+        ),
+        "missing reviewed allocation in this lineage",
+    )
+    path = location(record, reviewed.register)
+    blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
     require(receipt["blob"] == blob, "approval blob does not match the recorded Git revision")
     candidate = dict(record, state=REVIEW_FROM[kind], approval=None)
     require(
@@ -424,7 +446,8 @@ def change(root, args, record, ours, index, register):
                 f"{uid}: reviewed version must belong to this allocation",
             )
             path = location(record, register)
-            blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
+            reviewed_path = location(record, reviewed[uid].register)
+            blob = git(root, "rev-parse", "--verify", f"{commit}:{reviewed_path.as_posix()}")
             require(
                 git_blob(root, (root / path).read_bytes()) == blob,
                 "working file differs from reviewed bytes",
@@ -574,10 +597,16 @@ def main():
         if not staged and not (args.action == "list" and args.markdown):
             scaffold = read_scaffold(root, register)
             validate_scaffold(scaffold, index, register)
+        relocating = any(entry.register != register for parent in parents for entry in parent.values())
+        if relocating:
+            if len(parents) > 1:
+                verify_relocation_merge(root, parent_revisions(root), tree)
+            require(
+                args.action in ("check", "list", "show"),
+                "commit the complete relocation before changing records",
+            )
         for parent in parents:
             for uid, entry in parent.items():
-                if uid in index:
-                    require(entry.register == register, f"{uid}: register root changed")
                 preserve_approval(root, uid, entry, index.get(uid), parents if len(parents) > 1 else ())
         ours = parents[0]
         if args.action in ("check-merge", "renumber-draft"):
@@ -591,10 +620,8 @@ def main():
             local_root = (
                 discover(root, tree=revision(root, "HEAD"), incoming=True) if ours or scaffold else None
             )
-            require(
-                not other_root or not local_root or other_root == local_root,
-                "incompatible register roots: docs/ and records/",
-            )
+            if other_root and local_root and other_root != local_root:
+                relocated_descendant(root, [revision(root, "HEAD"), tip])
             incoming = history(root, tip)
             validate_branch_links(root, incoming, tip)
             if args.action == "check-merge":

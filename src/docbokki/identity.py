@@ -20,6 +20,8 @@ from .documents import (
     validate_design_links,
     validate_references,
 )
+from .git import git, parent_revisions
+from .project import verify_relocation, verify_relocation_merge
 
 DRAFT = {
     "feature": "planned",
@@ -28,12 +30,6 @@ DRAFT = {
     "architecture": "draft",
     "design": "draft",
 }
-
-
-def git(root, *args):
-    result = subprocess.run(["git", "-C", root, *args], encoding="utf-8", capture_output=True)
-    require(result.returncode == 0, result.stderr.strip() or f"git {args[0]} failed")
-    return result.stdout.strip()
 
 
 def common_directory(root):
@@ -249,7 +245,6 @@ def history(root, tip):
                 )
                 old = next((tree[uid] for tree in trees if uid in tree), None)
                 register = Path(name.split("/")[0])
-                require(not old or old.register == register, f"{uid}: register root changed")
                 reviewed = protected(record) or any(
                     uid in tree and tree[uid].ever_reviewed for tree in trees
                 )
@@ -264,6 +259,16 @@ def history(root, tip):
                 view[uid] = Entry(
                     old.birth if old else commit, blob, register, reviewed, frozenset(prior_reviews)
                 )
+        old_roots = {entry.register for tree in trees for entry in tree.values()}
+        new_roots = {entry.register for entry in view.values()}
+        require(len(new_roots) <= 1, f"{commit}: ambiguous register roots")
+        if new_roots and old_roots and old_roots != new_roots:
+            # Path-limited rev-list rewrites parents. Verify against the actual parent tree.
+            ancestry = git(root, "rev-list", "--parents", "-n", "1", commit).split()
+            if len(ancestry) == 2:
+                verify_relocation(root, ancestry[1], commit)
+            else:
+                verify_relocation_merge(root, ancestry[1:], commit)
         for tree in trees:
             for uid, entry in tree.items():
                 new = view.get(uid)
@@ -279,36 +284,22 @@ def history(root, tip):
     return view
 
 
-def head(root):
-    # An unborn branch is valid for first registration.
-    result = subprocess.run(
-        ["git", "-C", root, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, text=True
-    )
-    if result.returncode == 1:
-        return None
-    require(result.returncode == 0, "cannot resolve HEAD")
-    return result.stdout.strip()
-
-
 def checked_parents(root):
     require(
         git(root, "rev-parse", "--is-shallow-repository") == "false",
         "full Git history is required to verify allocations",
     )
-    tip = head(root)
-    ours = history(root, tip) if tip else {}
-    merge_head = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"))
-    parents = [ours]
-    if merge_head.exists():
-        validate_branch_links(root, ours, tip)
-        for ref in merge_head.read_text().splitlines():
-            incoming = history(root, revision(root, ref))
-            validate_branch_links(root, incoming, ref)
+    tips = parent_revisions(root)
+    parents = []
+    for ref in tips:
+        view = history(root, ref)
+        if len(tips) > 1:
+            validate_branch_links(root, view, ref)
             for parent in parents:
-                compatible(root, parent, incoming)
-            parents.append(incoming)
+                compatible(root, parent, view)
+        parents.append(view)
     require(not git(root, "ls-files", "-u", "--", "records", "docs"), "unresolved record conflicts")
-    return parents
+    return parents or [{}]
 
 
 def validate_branch_links(root, view, tip=None):
