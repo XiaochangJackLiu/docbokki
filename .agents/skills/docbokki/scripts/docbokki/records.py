@@ -1,0 +1,575 @@
+"""Maintain the docbokki register in the current Git worktree."""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from importlib.metadata import version
+from pathlib import Path, PurePosixPath
+
+from .documents import (
+    PREFIX,
+    SLUG,
+    UID,
+    add_reference,
+    decode,
+    document_ids,
+    encoded,
+    filename,
+    href_for,
+    location,
+    make_slug,
+    path_uid,
+    references,
+    require,
+    validate_references,
+)
+from .identity import (
+    DRAFT,
+    allocate,
+    blob_record,
+    checked_parents,
+    collisions,
+    compatible,
+    git,
+    history,
+    preserve_approval,
+    revision,
+    validate_branch_links,
+)
+from .locking import locked
+from .project import CONFIG, INDEX, LF_GUIDANCE, initialize, read_scaffold, render_index, validate_scaffold
+from .staged import read_staged
+from .transactions import journal_path, recover, staged_register
+
+# The first state in each mapping is the initial state.
+STATES = {
+    "feature": {
+        "planned": ("active",),
+        "active": ("delivered",),
+        "delivered": ("accepted",),
+        "accepted": (),
+    },
+    "decision": {
+        "proposed": ("accepted", "rejected"),
+        "accepted": ("superseded",),
+        "rejected": (),
+        "superseded": (),
+    },
+    "term": {"draft": ("active",), "active": ("retired",), "retired": ()},
+}
+PR = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*")
+COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+FEATURE_FIELDS = {"pull_requests", "evidence"}
+
+
+def nonempty(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def read_all(root, worktree=None):
+    index = {}
+    base = root / "records"
+    require(not base.is_symlink(), "records cannot be a symlink")
+    for kind in STATES:
+        folder = base / (kind + "s")
+        require(not folder.is_symlink(), f"unexpected symlink at {folder.name}")
+        if not folder.exists():
+            continue
+        for entry in sorted(folder.iterdir()):
+            if entry.name.startswith(".docbokki-tmp-"):
+                continue
+            require(not entry.is_symlink(), f"unexpected symlink at {entry.name}")
+            if kind == "feature":
+                require(
+                    UID.fullmatch(entry.name) and entry.is_dir(), f"invalid feature directory {entry.name}"
+                )
+                candidates = [
+                    path for path in entry.iterdir() if path.name == "record.json" or UID.match(path.name)
+                ]
+                require(len(candidates) == 1, f"{entry.name}: expected exactly one formal file")
+                path = candidates[0]
+            else:
+                path = entry
+            require(
+                path.suffix != ".json", "unsupported legacy JSON register; see the pre-release Git history"
+            )
+            uid = path_uid(str(path.relative_to(root)))
+            require(
+                uid and uid.startswith(PREFIX[kind]) and uid not in index,
+                f"invalid or duplicate record {path.name}",
+            )
+            require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
+            data = path.read_bytes()
+            if data.startswith(b"---\r\n"):
+                raise ValueError(f"CRLF in {path.relative_to(root).as_posix()}; {LF_GUIDANCE}")
+            record = decode(data)
+            require(
+                record.get("uid") == uid
+                and record.get("type") == kind
+                and isinstance(record.get("slug"), str)
+                and root / location(record) == path,
+                f"{uid}: filename and front matter disagree",
+            )
+            if record.get("approval") is not None:
+                require(data == encoded(record), f"{uid}: approved file bytes changed")
+            index[uid] = record
+    for record in index.values():
+        validate(root, record, index, worktree)
+    return index
+
+
+def validate_evidence(root, evidence):
+    require(isinstance(evidence, dict), "invalid evidence")
+    stage = evidence.get("stage")
+    require(stage in ("delivery", "acceptance"), "unknown evidence stage")
+    fields = {"stage", "commit", "path", "note"}
+    if stage == "acceptance":
+        fields.add("command")
+        require(nonempty(evidence.get("command")), "acceptance requires the command that was run")
+    require(evidence.keys() == fields and nonempty(evidence["note"]), "invalid evidence fields")
+    sha, path = evidence["commit"], evidence["path"]
+    require(isinstance(sha, str) and COMMIT.fullmatch(sha), "expected a full commit ID")
+    require(
+        nonempty(path)
+        and not PurePosixPath(path).is_absolute()
+        and ".." not in path.split("/")
+        and str(PurePosixPath(path)) == path
+        and path != ".",
+        "expected a repository-relative file path",
+    )
+    require(git(root, "cat-file", "-t", sha) == "commit", "evidence must reference a commit")
+    require(git(root, "cat-file", "-t", f"{sha}:{path}") == "blob", f"no file {path} in {sha}")
+
+
+def unique_strings(values):
+    return isinstance(values, list) and all(nonempty(v) for v in values) and len(set(values)) == len(values)
+
+
+def validate(root, record, index, worktree=None, *, staged_file=None):
+    kind = record["type"]
+    fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
+    if kind == "feature":
+        fields |= FEATURE_FIELDS
+    if "migrated_from" in record:
+        fields.add("migrated_from")
+        source = record["migrated_from"]
+        require(
+            isinstance(source, dict)
+            and source.keys() == {"commit", "blob"}
+            and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in source.values()),
+            "invalid migration source",
+        )
+        original = blob_record(root, source["blob"])
+        require(
+            original.get("schema") == 2
+            and original["type"] == kind
+            and git(
+                root, "rev-parse", "--verify", f"{source['commit']}:{filename(original['uid']).as_posix()}"
+            )
+            == source["blob"],
+            "migration source does not match historical JSON",
+        )
+    require(
+        record.keys() == fields and type(record["schema"]) is int and record["schema"] == 3,
+        "invalid schema",
+    )
+    require(
+        nonempty(record["title"])
+        and "\n" not in record["title"]
+        and "\r" not in record["title"]
+        and nonempty(record["text"]),
+        "expected a one-line title and nonempty Markdown body",
+    )
+    require(
+        isinstance(record["slug"], str) and len(record["slug"]) <= 40 and SLUG.fullmatch(record["slug"]),
+        "slug must be 1–40 lowercase ASCII letters, digits and single hyphens",
+    )
+
+    def local_file(relative):
+        base = root if relative.parts[:1] == ("records",) else (worktree or root)
+        path = (base / relative).resolve()
+        return path.is_relative_to(base) and path.is_file() and not path_uid(str(path.relative_to(base)))
+
+    validate_references(record, index, staged_file or local_file)
+    state = record["state"]
+    require(isinstance(state, str) and state in STATES[kind], "invalid state")
+    validate_approval(root, record)
+    if kind != "feature":
+        return
+    prs = record["pull_requests"]
+    require(
+        unique_strings(prs) and all(PR.fullmatch(url) for url in prs), "expected a GitHub pull request URL"
+    )
+    require(isinstance(record["evidence"], list), "expected a list of evidence")
+    for item in record["evidence"]:
+        validate_evidence(root, item)
+    stages = {item["stage"] for item in record["evidence"]}
+    if state in ("delivered", "accepted"):
+        require("delivery" in stages, "delivery requires committed delivery evidence")
+    if state == "accepted":
+        require(
+            "acceptance" in stages, "acceptance requires a verification command and its observed result"
+        )
+
+
+REVIEW_FROM = {"feature": "delivered", "decision": "proposed", "term": "draft"}
+REVIEWED_STATES = {
+    "feature": {"accepted"},
+    "decision": {"accepted", "superseded"},
+    "term": {"active", "retired"},
+}
+
+
+def validate_approval(root, record):
+    kind = record["type"]
+    receipt = record["approval"]
+    if record["state"] not in REVIEWED_STATES[kind]:
+        require(receipt is None, "unexpected approval on an unreviewed version")
+        return
+    require(
+        isinstance(receipt, dict)
+        and receipt.keys() == {"commit", "blob"}
+        and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in receipt.values()),
+        "missing version approval",
+    )
+    path = location(record)
+    blob = git(root, "rev-parse", "--verify", f"{receipt['commit']}:{path.as_posix()}")
+    require(receipt["blob"] == blob, "approval blob does not match the recorded Git revision")
+    candidate = dict(record, state=REVIEW_FROM[kind], approval=None)
+    require(
+        candidate == blob_record(root, blob) and git_blob(root, encoded(candidate)) == blob,
+        f"{record['uid']}: current content differs from the exact reviewed version",
+    )
+
+
+def git_blob(root, data):
+    return (
+        subprocess.run(
+            ["git", "-C", root, "hash-object", "--stdin"], input=data, capture_output=True, check=True
+        )
+        .stdout.decode()
+        .strip()
+    )
+
+
+def write_file(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".docbokki-tmp-", delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def write_counter(path, counts):
+    write_file(path, (json.dumps(counts) + "\n").encode())
+
+
+def save(root, record, creating):
+    data = encoded(record)
+    require(decode(data) == record, "document does not round-trip; check reserved headings and metadata")
+    path = root / location(record)
+    if creating and record["type"] == "feature":
+        folder = path.parent.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".docbokki-tmp-") as tmp:
+            write_file(Path(tmp) / path.name, data)
+            Path(tmp).rename(path.parent)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_file(path, data)
+
+
+def parse_args():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--version", action="version", version="docbokki " + version("docbokki"))
+    cmds = cli.add_subparsers(dest="action", required=True)
+    init = cmds.add_parser("init", help="initialize a register in the current Git worktree root")
+    init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
+    new = cmds.add_parser(
+        "new", help="register an intent, a decision with rationale, or a term with definition"
+    )
+    new.add_argument("type", choices=STATES)
+    new.add_argument("--title", required=True)
+    new.add_argument("--slug", help="immutable short name, e.g. offline-install")
+    content = new.add_mutually_exclusive_group(required=True)
+    content.add_argument("--text")
+    content.add_argument("--body-file", type=Path, help="read Markdown from a UTF-8 file")
+    edit = cmds.add_parser("edit", help="revise the title or text of an open record")
+    edit.add_argument("uid")
+    edit.add_argument("--title")
+    content = edit.add_mutually_exclusive_group()
+    content.add_argument("--text")
+    content.add_argument("--body-file", type=Path)
+    state = cmds.add_parser("state", help="advance a record along its lifecycle")
+    state.add_argument("uid")
+    state.add_argument("target")
+    state.add_argument(
+        "--reviewed", metavar="REV", help="commit containing the exact candidate you reviewed"
+    )
+    link = cmds.add_parser("link", help="link another formal document, or attach a GitHub PR to a feature")
+    link.add_argument("uid")
+    link.add_argument("target")
+    evidence = cmds.add_parser("evidence", help="record a committed artifact or a verification result")
+    evidence.add_argument("uid")
+    evidence.add_argument("stage", choices=["delivery", "acceptance"])
+    evidence.add_argument("--commit", required=True)
+    evidence.add_argument("--path", required=True)
+    evidence.add_argument("--note", required=True)
+    evidence.add_argument("--command")
+    show = cmds.add_parser("show", help="print the Markdown document or its machine projection")
+    show.add_argument("uid")
+    show.add_argument("--json", action="store_true")
+    listing = cmds.add_parser("list", help="list records and states")
+    listing.add_argument("--markdown", action="store_true", help="print the generated Markdown index")
+    check = cmds.add_parser("check", help="validate the register, links and committed evidence")
+    check.add_argument(
+        "--staged", action="store_true", help="validate the proposed Git index without changing files"
+    )
+    merge = cmds.add_parser("check-merge", help="check incoming Git lineage for conflicting allocations")
+    merge.add_argument("incoming")
+    repair = cmds.add_parser("renumber-draft", help="repair a collision on this unmerged draft branch")
+    repair.add_argument("uid")
+    repair.add_argument("--against", required=True, metavar="REV")
+    return cli.parse_args()
+
+
+def change(root, args, record, ours, index):
+    kind, state = record["type"], record["state"]
+    if args.action == "state":
+        require(args.target in STATES[kind][state], f"invalid transition {state} -> {args.target}")
+        approving = state == REVIEW_FROM[kind] and args.target in REVIEWED_STATES[kind]
+        if approving:
+            require(args.reviewed, "review the committed candidate and supply --reviewed REV")
+            commit = revision(root, args.reviewed)
+            require(
+                git(root, "merge-base", commit, "HEAD") == commit,
+                "reviewed revision must be in local ancestry",
+            )
+            uid = record["uid"]
+            reviewed = history(root, commit)
+            require(
+                uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
+                f"{uid}: reviewed version must belong to this allocation",
+            )
+            path = location(record)
+            blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
+            require(
+                git_blob(root, (root / path).read_bytes()) == blob,
+                "working file differs from reviewed bytes",
+            )
+            record["approval"] = {"commit": commit, "blob": blob}
+        else:
+            require(args.reviewed is None, "--reviewed applies only to an approval transition")
+        record["state"] = args.target
+    elif args.action == "edit":
+        require(
+            state == next(iter(STATES[kind])) or (kind, state) == ("feature", "active"),
+            f"content is closed in {state}",
+        )
+        require(args.title is not None or args.text is not None, "supply --title or --text")
+        for field in ("title", "text"):
+            if getattr(args, field) is not None:
+                record[field] = getattr(args, field)
+    else:
+        if args.action == "link" and not PR.fullmatch(args.target):
+            require(
+                state == DRAFT[kind] or (kind == "feature" and state in ("active", "delivered")),
+                "expected an open source document",
+            )
+            require(
+                args.target in index and args.target != record["uid"],
+                "expected a different registered target",
+            )
+            if args.target not in record["links"]:
+                add_reference(record, index[args.target])
+            return
+        require(kind == "feature" and state != "accepted", "expected an open feature")
+        if args.action == "link":
+            entries = record["pull_requests"]
+            item = args.target
+        else:
+            sha = git(root, "rev-parse", "--verify", "--end-of-options", args.commit + "^{commit}")
+            item = {"stage": args.stage, "commit": sha, "path": args.path, "note": args.note}
+            if args.command is not None:
+                item["command"] = args.command
+            entries = record["evidence"]
+        if item not in entries:
+            entries.append(item)
+
+
+def renumber(root, uid, index, ours, incoming):
+    require(uid in collisions(ours, incoming), f"{uid} has no independent allocation on both branches")
+    record = index[uid]
+    kind = record["type"]
+    require(record["state"] == DRAFT[kind], f"{uid}: only an initial-state draft can be renumbered")
+    require(
+        not git(root, "status", "--porcelain", "--untracked-files=all"),
+        "repair requires a clean worktree to inspect references on the owning branch",
+    )
+    if "migrated_from" in record:
+        original = blob_record(root, record["migrated_from"]["blob"])
+        require(original.get("approval") is None, f"{uid}: previously approved ID cannot be renumbered")
+    affected = [r for r in index.values() if uid in r.get("links", [])]
+    for ref in affected:
+        require(
+            ref["state"] == DRAFT[ref["type"]], f"{ref['uid']}: non-draft link requires human resolution"
+        )
+    # Only structured links have unambiguous machine-rewritable semantics.
+    for ref in index.values():
+        prose = [ref["title"], json.dumps(ref.get("evidence", []), ensure_ascii=False)]
+        require(
+            not any(uid in value for value in prose),
+            f"{ref['uid']}: free-text reference to {uid} requires human resolution",
+        )
+    mentions = subprocess.run(
+        ["git", "-C", root, "grep", "-Ilz", "-F", "-e", uid, "HEAD", "--", "."], capture_output=True
+    )
+    require(mentions.returncode in (0, 1), "cannot inspect tracked references")
+    canonical = {location(r).as_posix() for r in index.values()}
+    if (root / CONFIG).exists():
+        canonical.add(INDEX.as_posix())  # Its contents were verified against the register.
+    for matched in mentions.stdout.decode(errors="surrogateescape").split("\0"):
+        path = matched.removeprefix("HEAD:")
+        require(not path or path in canonical, f"{path}: reference to {uid} requires human resolution")
+    if kind == "feature":
+        directory = (root / location(record)).parent
+        require(
+            list(directory.iterdir()) == [root / location(record)],
+            f"{uid}: additional files require human resolution",
+        )
+    new = allocate(root, kind, index.keys() | incoming.keys(), write_counter)
+    replacement = dict(record, uid=new)
+    with staged_register(root) as stage:
+        for ref in affected:
+            # Substitute only a validated inline-link destination. An identical
+            # example in a code span, or a reference-style link, is ambiguous.
+            before = f'({href_for(ref, record)} "{uid}")'
+            after = f'({href_for(ref, replacement)} "{new}")'
+            count = sum(link.target == uid for link in references(ref["text"])[0])
+            require(
+                count and ref["text"].count(before) == count,
+                f"{ref['uid']}: ambiguous link syntax requires human resolution",
+            )
+            ref["text"] = ref["text"].replace(before, after)
+            ref["links"] = document_ids(ref)
+            save(stage, ref, creating=False)
+        old = stage / location(record)
+        old.unlink()
+        if kind == "feature":
+            old.parent.rmdir()
+        save(stage, replacement, creating=True)
+        repaired = read_all(stage, root)
+        if (stage / CONFIG).exists():
+            write_file(stage / INDEX, render_index(repaired))
+    print(f"{uid} -> {new}")
+
+
+def main():
+    args = parse_args()
+    if getattr(args, "body_file", None):
+        args.text = args.body_file.read_text(encoding="utf-8").removesuffix("\n")
+    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    with locked(root):
+        if args.action == "init":
+            require(not journal_path(root).exists(), "pending transaction; resolve it before init")
+            initialize(root, args.dry_run, read_all)
+            return
+        staged = args.action == "check" and args.staged
+        if staged:
+            require(
+                not journal_path(root).exists(), "finish the pending record transaction before committing"
+            )
+        else:
+            recover(root)
+        parents = checked_parents(root)
+        index = read_staged(root, validate) if staged else read_all(root)
+        scaffold = {}
+        if not staged and not (args.action == "list" and args.markdown):
+            scaffold = read_scaffold(root)
+            validate_scaffold(scaffold, index)
+        for parent in parents:
+            for uid, entry in parent.items():
+                preserve_approval(root, uid, entry, index.get(uid))
+        ours = parents[0]
+        if args.action in ("check-merge", "renumber-draft"):
+            require(
+                not git(root, "status", "--porcelain", "--untracked-files=all", "--", "records"),
+                "commit register changes on the owning branch before a merge check or repair",
+            )
+            other = args.incoming if args.action == "check-merge" else args.against
+            tip = revision(root, other)
+            incoming = history(root, tip)
+            validate_branch_links(root, incoming, tip)
+            if args.action == "check-merge":
+                compatible(root, ours, incoming)
+                print("OK: compatible ID allocations")
+            else:
+                renumber(root, args.uid, index, ours, incoming)
+            return
+        if args.action == "check":
+            print(f"OK: {len(index)} records")
+            return
+        if args.action == "list":
+            if args.markdown:
+                sys.stdout.buffer.write(render_index(index))
+                return
+            for uid, record in sorted(index.items()):
+                print(uid, record["state"], record["title"], sep="\t")
+            return
+        if args.action == "new":
+            require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            uid = allocate(root, args.type, index, write_counter)
+            require(uid not in index, "UID collision, retry")
+            record = dict(
+                schema=3,
+                uid=uid,
+                type=args.type,
+                title=args.title,
+                text=args.text,
+                slug=args.slug if args.slug is not None else make_slug(args.title, args.type),
+                links=[],
+                state=DRAFT[args.type],
+                approval=None,
+            )
+            if args.type == "feature":
+                record.update(pull_requests=[], evidence=[])
+        else:
+            require(args.uid in index, f"unknown UID {args.uid}")
+            record = index[args.uid]
+            if args.action == "show":
+                if args.json:
+                    print(json.dumps(record, indent=2, ensure_ascii=False))
+                else:
+                    sys.stdout.buffer.write((root / location(record)).read_bytes())
+                return
+            change(root, args, record, ours, index)
+        record["links"] = document_ids(record)
+        validate(root, record, index)
+        creating = args.action == "new"
+        index[record["uid"]] = record
+        if CONFIG in scaffold and scaffold[INDEX] != (updated := render_index(index)):
+            with staged_register(root) as stage:
+                save(stage, record, creating)
+                write_file(stage / INDEX, updated)
+        else:
+            save(root, record, creating)
+        print(record["uid"])
+
+
+def entry_point():
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(f"docbokki: {error}")

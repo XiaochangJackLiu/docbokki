@@ -1,0 +1,20 @@
+[project]
+name = "docbokki-development"
+version = "0.3.2"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.13.18"
+dependencies = ["docbokki==0.3.2"]
+
+[dependency-groups]
+dev = ["ruff==0.17.6"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+docbokki = { path = ".agents/skills/docbokki", editable = true }
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true

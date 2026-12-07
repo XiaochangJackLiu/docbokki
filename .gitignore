@@ -1,0 +1,7 @@
+.tools/
+.venv/
+__pycache__/
+*.pyc
+/.docbokki-stage-*/
+/dist/
+.ruff_cache/

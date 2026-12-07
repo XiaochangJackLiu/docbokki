@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project"
+test "$(git rev-parse --show-toplevel)" = "$project"
+test -x .githooks/pre-commit
+configured=$(git config --get core.hooksPath || true)
+case "$configured" in
+    .githooks) ;;
+    '')
+        dir=$(git rev-parse --git-path hooks)
+        for hook in "$dir"/*; do
+            case "$hook" in *.sample) continue ;; esac
+            if [ -f "$hook" ] && [ -x "$hook" ]; then
+                echo "Existing executable hook at $hook; integrate it before switching hook directories." >&2
+                exit 1
+            fi
+        done
+        ;;
+    *) echo "Existing hooks directory: $configured. Integrate it before switching hook directories." >&2; exit 1 ;;
+esac
+git config --local core.hooksPath .githooks
+echo 'Repository hooks enabled in .githooks'

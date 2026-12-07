@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$project"
+if [ -x .tools/bin/uv ]; then
+    export PATH="$project/.tools/bin:$PATH" UV_CACHE_DIR="$project/.tools/cache" UV_PYTHON_INSTALL_DIR="$project/.tools/python"
+fi
+uv sync --managed-python --locked
+export PATH="$project/.venv/bin:$PATH"
+sh tests/smoke.sh
+sh tests/ids.sh
+uv run --managed-python --locked --project .agents/skills/docbokki python tests/markdown.py
+uv run --managed-python --locked python tests/hooks.py

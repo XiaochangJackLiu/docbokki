@@ -1,0 +1,268 @@
+"""Git-backed short ID allocation and branch-lineage checks."""
+
+import json
+import subprocess
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+from .documents import (
+    KIND,
+    PREFIX,
+    add_reference,
+    convert,
+    decode_historical,
+    filename,
+    location,
+    path_uid,
+    require,
+    validate_references,
+)
+
+DRAFT = {"feature": "planned", "decision": "proposed", "term": "draft"}
+
+
+def git(root, *args):
+    result = subprocess.run(["git", "-C", root, *args], encoding="utf-8", capture_output=True)
+    require(result.returncode == 0, result.stderr.strip() or f"git {args[0]} failed")
+    return result.stdout.strip()
+
+
+def common_directory(root):
+    return Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+
+def counter_state(root):
+    counter = common_directory(root) / "docbokki-counters.json"
+    require(not counter.is_symlink(), "unexpected counter symlink")
+    counts = json.loads(counter.read_text()) if counter.exists() else {}
+    require(isinstance(counts, dict), "invalid shared ID counters")
+    for key, value in counts.items():
+        if key == "bootstrap_source":
+            require(isinstance(value, str), "invalid bootstrap reservation")
+        else:
+            require(
+                key in PREFIX and type(value) is int and 0 <= value <= 99999, "invalid shared ID counter"
+            )
+    return counter, counts
+
+
+def issued_ids(root):
+    names = git(
+        root,
+        "log",
+        "--all",
+        "--reflog",
+        "--full-history",
+        "-m",
+        "--format=",
+        "--name-only",
+        "--no-renames",
+        "--",
+        "records",
+    )
+    return {uid for name in names.splitlines() if (uid := path_uid(name))}
+
+
+def allocate(root, kind, index, write_file):
+    # The caller holds the common-directory lock until the record is installed.
+    counter, counts = counter_state(root)
+    issued = set(index) | issued_ids(root)
+    previous = max((int(uid[2:]) for uid in issued if uid[0] == PREFIX[kind]), default=0)
+    number = max(previous, counts.get(kind, 0)) + 1
+    require(number <= 99999, f"{kind} namespace exhausted at 99999")
+    counts[kind] = number
+    write_file(counter, counts)
+    return f"{PREFIX[kind]}-{number:05d}"
+
+
+def revision(root, ref):
+    return git(root, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}")
+
+
+@cache
+def blob_record(root, blob):
+    result = subprocess.run(["git", "-C", root, "cat-file", "blob", blob], capture_output=True)
+    require(result.returncode == 0, "missing record blob")
+    return decode_historical(result.stdout)
+
+
+def protected(record):
+    return record.get("approval") is not None
+
+
+def preserve_approval(root, uid, entry, current):
+    old = blob_record(root, entry.blob)
+    if current and old.get("slug"):
+        require(old["slug"] == current.get("slug"), f"{uid}: slug is immutable")
+        require(
+            old.get("migrated_from") == current.get("migrated_from"), f"{uid}: migration provenance changed"
+        )
+    previous = old.get("migrated_from")
+    if previous and protected(blob_record(root, previous["blob"])):
+        require(current is not None, f"{uid}: previously approved ID cannot be removed")
+    if old.get("schema") == 2 and current and current.get("schema") == 3:
+        source = current.get("migrated_from")
+        require(
+            isinstance(source, dict) and source.get("blob") == entry.blob, f"{uid}: wrong migration source"
+        )
+        commit = source["commit"]
+        require(
+            git(root, "rev-parse", "--verify", f"{commit}:{filename(uid).as_posix()}") == entry.blob,
+            f"{uid}: missing original Git version",
+        )
+        if protected(old):
+            expected = convert(old, source)
+            for target in old.get("links", []):
+                blob = git(root, "rev-parse", "--verify", f"{commit}:{filename(target).as_posix()}")
+                add_reference(expected, convert(blob_record(root, blob)))
+            require(current == expected, f"{uid}: commit the migrated candidate before modifying it")
+        return
+    if not protected(old):
+        return
+    require(current is not None, f"{uid}: approved ID cannot be removed or renumbered")
+    # The only subsequent operation is a terminal lifecycle transition.
+    allowed = {"accepted": "superseded", "active": "retired"}
+    if old["type"] == "feature":
+        allowed = {}
+    require(
+        current["state"] in (old["state"], allowed.get(old["state"]))
+        and {**current, "state": old["state"]} == old,
+        f"{uid}: cannot replace an approved version or its ID",
+    )
+
+
+@dataclass(frozen=True)
+class Entry:
+    birth: str
+    blob: str
+
+
+def collisions(left, right):
+    return sorted(uid for uid in left.keys() & right.keys() if left[uid].birth != right[uid].birth)
+
+
+def compatible(root, left, right):
+    ids = collisions(left, right)
+    if ids:
+        details = []
+        for uid in ids:
+            left_state = blob_record(root, left[uid].blob)["state"]
+            right_state = blob_record(root, right[uid].blob)["state"]
+            details.append(
+                f"{uid} ({left[uid].birth[:12]} {left_state} vs {right[uid].birth[:12]} {right_state})"
+            )
+        raise ValueError(
+            "independent allocations: "
+            + ", ".join(details)
+            + ". Repair on an owning draft branch. If neither is a draft, stop integration."
+        )
+    for uid in left.keys() & right.keys():
+        if left[uid].blob == right[uid].blob:
+            continue
+        first, second = blob_record(root, left[uid].blob), blob_record(root, right[uid].blob)
+        if protected(first) and protected(second):
+            require(
+                {**first, "state": second["state"]} == second,
+                f"{uid}: branches approved different versions; review the divergence before integration",
+            )
+
+
+@cache
+def history(root, tip):
+    """Follow the live path through each parent. A prior draft can leave the path on its own branch."""
+    snapshots = {}
+    # Git rewrites parents to record-changing ancestors. Include all sides of merges,
+    # including merges that chose one parent's exact tree.
+    lines = git(
+        root, "rev-list", "--reverse", "--topo-order", "--parents", "--full-history", tip, "--", "records"
+    ).splitlines()
+    view = {}
+    for line in lines:
+        commit, *parents = line.split()
+        trees = [snapshots[p] for p in parents]
+        if len(trees) > 1:
+            for tree in trees:
+                validate_branch_links(root, tree)
+        for i, left in enumerate(trees):
+            for right in trees[i + 1 :]:
+                compatible(root, left, right)
+        view = {}
+        raw = git(root, "ls-tree", "-r", commit, "--", "records")
+        for row in raw.splitlines():
+            meta, name = row.split("\t", 1)
+            uid = path_uid(name)
+            if uid:
+                require(uid not in view, f"{uid}: duplicate formal paths in {commit}")
+                blob = meta.split()[2]
+                record = blob_record(root, blob)
+                require(
+                    isinstance(record, dict)
+                    and record.get("uid") == uid
+                    and record.get("type") == KIND[uid[0]]
+                    and meta.split()[0] in ("100644", "100755")
+                    and location(record).as_posix() == name,
+                    f"{uid}: committed file does not match its identity",
+                )
+                old = next((tree[uid] for tree in trees if uid in tree), None)
+                view[uid] = Entry(old.birth if old else commit, blob)
+        for tree in trees:
+            for uid, entry in tree.items():
+                new = view.get(uid)
+                if new != entry:
+                    preserve_approval(root, uid, entry, blob_record(root, new.blob) if new else None)
+        snapshots[commit] = view
+    return view
+
+
+def head(root):
+    # An unborn branch is valid for first registration.
+    result = subprocess.run(
+        ["git", "-C", root, "rev-parse", "--verify", "-q", "HEAD"], capture_output=True, text=True
+    )
+    if result.returncode == 1:
+        return None
+    require(result.returncode == 0, "cannot resolve HEAD")
+    return result.stdout.strip()
+
+
+def checked_parents(root):
+    require(
+        git(root, "rev-parse", "--is-shallow-repository") == "false",
+        "full Git history is required to verify allocations",
+    )
+    tip = head(root)
+    ours = history(root, tip) if tip else {}
+    merge_head = Path(git(root, "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD"))
+    parents = [ours]
+    if merge_head.exists():
+        validate_branch_links(root, ours, tip)
+        for ref in merge_head.read_text().splitlines():
+            incoming = history(root, revision(root, ref))
+            validate_branch_links(root, incoming, ref)
+            for parent in parents:
+                compatible(root, parent, incoming)
+            parents.append(incoming)
+    require(not git(root, "ls-files", "-u", "--", "records"), "unresolved record conflicts")
+    return parents
+
+
+def validate_branch_links(root, view, tip=None):
+    index = {uid: blob_record(root, entry.blob) for uid, entry in view.items()}
+
+    def local_file(relative):
+        if tip is None:
+            # History traversal has record-changing ancestors, not complete branch tips.
+            return True
+        row = git(root, "--literal-pathspecs", "ls-tree", tip, "--", relative.as_posix())
+        return row.startswith(("100644 blob ", "100755 blob "))
+
+    for uid, record in index.items():
+        require(
+            record.get("uid") == uid and record.get("type") == KIND[uid[0]],
+            f"{uid}: inconsistent committed identity",
+        )
+        for target in record.get("links", []):
+            require(target in view, f"{uid}: unresolved branch-local link to {target}")
+        if record.get("schema") == 3:
+            validate_references(record, index, local_file)

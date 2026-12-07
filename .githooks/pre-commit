@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=$(git rev-parse --show-toplevel)
+exec "$root/scripts/dev-run" python "$root/scripts/check_staged.py"

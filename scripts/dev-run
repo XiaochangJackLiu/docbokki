@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+project=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -x "$project/.tools/bin/uv" ]; then
+    export PATH="$project/.tools/bin:$PATH" UV_CACHE_DIR="$project/.tools/cache" UV_PYTHON_INSTALL_DIR="$project/.tools/python"
+fi
+exec uv run --locked --managed-python --project "$project" "$@"
