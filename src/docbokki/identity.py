@@ -7,20 +7,27 @@ from functools import cache
 from pathlib import Path
 
 from .documents import (
-    KIND,
     LEGACY,
     PREFIX,
     add_reference,
     convert,
     decode_historical,
     filename,
+    kind_of,
     location,
     path_uid,
     require,
+    validate_design_links,
     validate_references,
 )
 
-DRAFT = {"feature": "planned", "decision": "proposed", "term": "draft"}
+DRAFT = {
+    "feature": "planned",
+    "decision": "proposed",
+    "term": "draft",
+    "architecture": "draft",
+    "design": "draft",
+}
 
 
 def git(root, *args):
@@ -70,7 +77,7 @@ def allocate(root, kind, index, write_file):
     # The caller holds the common-directory lock until the record is installed.
     counter, counts = counter_state(root)
     issued = set(index) | issued_ids(root)
-    previous = max((int(uid[2:]) for uid in issued if uid[0] == PREFIX[kind]), default=0)
+    previous = max((int(uid.partition("-")[2]) for uid in issued if kind_of(uid) == kind), default=0)
     number = max(previous, counts.get(kind, 0)) + 1
     require(number <= 99999, f"{kind} namespace exhausted at 99999")
     counts[kind] = number
@@ -93,13 +100,15 @@ def protected(record):
     return record.get("approval") is not None
 
 
-def preserve_approval(root, uid, entry, current):
+def preserve_approval(root, uid, entry, current, parents=()):
     old = blob_record(root, entry.blob)
     if current and old.get("slug"):
         require(old["slug"] == current.get("slug"), f"{uid}: slug is immutable")
         require(
             old.get("migrated_from") == current.get("migrated_from"), f"{uid}: migration provenance changed"
         )
+    if entry.ever_reviewed:
+        require(current is not None, f"{uid}: previously approved ID cannot be removed")
     previous = old.get("migrated_from")
     if previous and protected(blob_record(root, previous["blob"])):
         require(current is not None, f"{uid}: previously approved ID cannot be removed")
@@ -120,9 +129,27 @@ def preserve_approval(root, uid, entry, current):
                 add_reference(expected, convert(blob_record(root, blob)))
             require(current == expected, f"{uid}: commit the migrated candidate before modifying it")
         return
+    if current and any(
+        (other := parent.get(uid))
+        and entry.blob in other.prior_reviews
+        and current == blob_record(root, other.blob)
+        for parent in parents
+    ):
+        # An integration may adopt the exact revision already verified on the other parent.
+        return
     if not protected(old):
         return
     require(current is not None, f"{uid}: approved ID cannot be removed or renumbered")
+    if (
+        old["type"] in ("architecture", "design")
+        and old["state"] == "active"
+        and current["state"] == "draft"
+    ):
+        require(
+            current == dict(old, state="draft", approval=None),
+            f"{uid}: commit the reopened revision before editing",
+        )
+        return
     # The only subsequent operation is a terminal lifecycle transition.
     allowed = {"accepted": "superseded", "active": "retired"}
     if old["type"] == "feature":
@@ -139,6 +166,8 @@ class Entry:
     birth: str
     blob: str
     register: Path = LEGACY
+    ever_reviewed: bool = False
+    prior_reviews: frozenset[str] = frozenset()
 
 
 def collisions(left, right):
@@ -166,7 +195,9 @@ def compatible(root, left, right):
         first, second = blob_record(root, left[uid].blob), blob_record(root, right[uid].blob)
         if protected(first) and protected(second):
             require(
-                {**first, "state": second["state"]} == second,
+                {**first, "state": second["state"]} == second
+                or left[uid].blob in right[uid].prior_reviews
+                or right[uid].blob in left[uid].prior_reviews,
                 f"{uid}: branches approved different versions; review the divergence before integration",
             )
 
@@ -211,7 +242,7 @@ def history(root, tip):
                 require(
                     isinstance(record, dict)
                     and record.get("uid") == uid
-                    and record.get("type") == KIND[uid[0]]
+                    and record.get("type") == kind_of(uid)
                     and meta.split()[0] in ("100644", "100755")
                     and location(record, Path(name.split("/")[0])).as_posix() == name,
                     f"{uid}: committed file does not match its identity",
@@ -219,12 +250,31 @@ def history(root, tip):
                 old = next((tree[uid] for tree in trees if uid in tree), None)
                 register = Path(name.split("/")[0])
                 require(not old or old.register == register, f"{uid}: register root changed")
-                view[uid] = Entry(old.birth if old else commit, blob, register)
+                reviewed = protected(record) or any(
+                    uid in tree and tree[uid].ever_reviewed for tree in trees
+                )
+                prior_reviews = set()
+                if record["type"] in ("architecture", "design"):
+                    for tree in trees:
+                        if uid in tree:
+                            previous = tree[uid]
+                            prior_reviews.update(previous.prior_reviews)
+                            if record["state"] == "draft" and protected(blob_record(root, previous.blob)):
+                                prior_reviews.add(previous.blob)
+                view[uid] = Entry(
+                    old.birth if old else commit, blob, register, reviewed, frozenset(prior_reviews)
+                )
         for tree in trees:
             for uid, entry in tree.items():
                 new = view.get(uid)
                 if new != entry:
-                    preserve_approval(root, uid, entry, blob_record(root, new.blob) if new else None)
+                    preserve_approval(
+                        root,
+                        uid,
+                        entry,
+                        blob_record(root, new.blob) if new else None,
+                        trees if len(trees) > 1 else (),
+                    )
         snapshots[commit] = view
     return view
 
@@ -264,6 +314,8 @@ def checked_parents(root):
 def validate_branch_links(root, view, tip=None):
     index = {uid: blob_record(root, entry.blob) for uid, entry in view.items()}
 
+    validate_design_links(index)
+
     def local_file(relative):
         if tip is None:
             # History traversal has record-changing ancestors, not complete branch tips.
@@ -273,7 +325,7 @@ def validate_branch_links(root, view, tip=None):
 
     for uid, record in index.items():
         require(
-            record.get("uid") == uid and record.get("type") == KIND[uid[0]],
+            record.get("uid") == uid and record.get("type") == kind_of(uid),
             f"{uid}: inconsistent committed identity",
         )
         for target in record.get("links", []):

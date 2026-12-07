@@ -4,7 +4,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from .documents import DOCS, KIND, UID, decode, encoded, location, path_uid, require
+from .documents import DOCS, UID, decode, encoded, formal_name, kind_of, location, path_uid, require
 from .identity import git
 from .project import KINDS, scaffold_contents, validate_scaffold
 
@@ -30,7 +30,7 @@ def read_staged(root, tree, register, validate):
         if parts[1] not in KINDS:
             continue
         require(len(parts) >= 3, f"invalid register directory {path}")
-        if register == DOCS and not UID.match(parts[2]):
+        if register == DOCS and not formal_name(parts[2]):
             continue
         if parts[1] == "features":
             owner = parts[2]
@@ -39,7 +39,7 @@ def read_staged(root, tree, register, validate):
                 f"invalid feature directory {path}",
             )
             directories.add(owner)
-            if not UID.match(parts[3]) and parts[3] != "record.json":
+            if not formal_name(parts[3]) and parts[3] != "record.json":
                 continue
         uid = path_uid(str(path))
         require(
@@ -51,7 +51,7 @@ def read_staged(root, tree, register, validate):
         record = decode(data)
         require(
             record.get("uid") == uid
-            and record.get("type") == KIND[uid[0]]
+            and record.get("type") == kind_of(uid)
             and location(record, register) == path,
             f"{path}: staged filename and metadata disagree",
         )

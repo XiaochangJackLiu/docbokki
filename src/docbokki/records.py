@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from .documents import (
     DOCS,
-    PREFIX,
+    FOLDERS,
     SLUG,
     UID,
     add_reference,
@@ -20,12 +20,15 @@ from .documents import (
     document_ids,
     encoded,
     filename,
+    formal_name,
     href_for,
+    kind_of,
     location,
     make_slug,
     path_uid,
     references,
     require,
+    validate_design_links,
     validate_references,
 )
 from .identity import (
@@ -43,9 +46,11 @@ from .identity import (
 )
 from .locking import locked
 from .project import (
+    ATTRIBUTES,
     CONFIG,
     INDEX,
     discover,
+    has_lf_rules,
     initialize,
     lf_guidance,
     read_scaffold,
@@ -63,6 +68,8 @@ STATES = {
         "delivered": ("accepted",),
         "accepted": (),
     },
+    "architecture": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
+    "design": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
     "decision": {
         "proposed": ("accepted", "rejected"),
         "accepted": ("superseded",),
@@ -84,50 +91,57 @@ def read_all(root, register):
     index = {}
     base = root / register
     require(not base.is_symlink(), f"{register} cannot be a symlink")
-    for kind in STATES:
-        folder = base / (kind + "s")
+    for folder_name in FOLDERS.values():
+        folder = base / folder_name
         require(not folder.is_symlink(), f"unexpected symlink at {folder.name}")
         require(not folder.exists() or folder.is_dir(), f"expected directory {folder}")
         if not folder.exists():
             continue
         for entry in sorted(folder.iterdir()):
-            if entry.name.startswith(".docbokki-tmp-") or (register == DOCS and not UID.match(entry.name)):
+            if entry.name.startswith(".docbokki-tmp-") or (
+                register == DOCS and not formal_name(entry.name)
+            ):
                 continue
             require(not entry.is_symlink(), f"unexpected symlink at {entry.name}")
-            if kind == "feature":
+            if folder_name == "features":
                 require(
-                    UID.fullmatch(entry.name) and entry.is_dir(), f"invalid feature directory {entry.name}"
+                    UID.fullmatch(entry.name) and entry.name.startswith("F-") and entry.is_dir(),
+                    f"invalid feature directory {entry.name}",
                 )
-                candidates = [
-                    path for path in entry.iterdir() if path.name == "record.json" or UID.match(path.name)
-                ]
-                require(len(candidates) == 1, f"{entry.name}: expected exactly one formal file")
-                path = candidates[0]
+                candidates = [p for p in entry.iterdir() if p.name == "record.json" or formal_name(p.name)]
+                require(
+                    any(path_uid(str(p.relative_to(root))) == entry.name for p in candidates),
+                    f"{entry.name}: missing formal Feature",
+                )
             else:
-                path = entry
-            require(
-                path.suffix != ".json", "unsupported legacy JSON register; see the pre-release Git history"
-            )
-            uid = path_uid(str(path.relative_to(root)))
-            require(
-                uid and uid.startswith(PREFIX[kind]) and uid not in index,
-                f"invalid or duplicate record {path.name}",
-            )
-            require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
-            data = path.read_bytes()
-            if data.startswith(b"---\r\n"):
-                raise ValueError(f"CRLF in {path.relative_to(root).as_posix()}; {lf_guidance(register)}")
-            record = decode(data)
-            require(
-                record.get("uid") == uid
-                and record.get("type") == kind
-                and isinstance(record.get("slug"), str)
-                and root / location(record, register) == path,
-                f"{uid}: filename and front matter disagree",
-            )
-            if record.get("approval") is not None:
-                require(data == encoded(record), f"{uid}: approved file bytes changed")
-            index[uid] = record
+                candidates = [entry]
+            for path in candidates:
+                require(
+                    path.suffix != ".json",
+                    "unsupported legacy JSON register; see the pre-release Git history",
+                )
+                uid = path_uid(str(path.relative_to(root)))
+                require(
+                    uid and uid not in index,
+                    f"invalid or duplicate record {path.name}",
+                )
+                require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
+                data = path.read_bytes()
+                if data.startswith(b"---\r\n"):
+                    raise ValueError(
+                        f"CRLF in {path.relative_to(root).as_posix()}; {lf_guidance(register)}"
+                    )
+                record = decode(data)
+                require(
+                    record.get("uid") == uid
+                    and record.get("type") == kind_of(uid)
+                    and isinstance(record.get("slug"), str)
+                    and root / location(record, register) == path,
+                    f"{uid}: filename and front matter disagree",
+                )
+                if record.get("approval") is not None:
+                    require(data == encoded(record), f"{uid}: approved file bytes changed")
+                index[uid] = record
     for record in index.values():
         validate(root, record, index, register)
     return index
@@ -161,6 +175,7 @@ def unique_strings(values):
 
 
 def validate_legacy_source(root, record, source):
+    require(record["type"] in ("feature", "decision", "term"), "unexpected historical migration source")
     require(
         isinstance(source, dict)
         and source.keys() == {"commit", "blob"}
@@ -243,11 +258,19 @@ def validate(root, record, index, register, *, staged_file=None):
         )
 
 
-REVIEW_FROM = {"feature": "delivered", "decision": "proposed", "term": "draft"}
+REVIEW_FROM = {
+    "feature": "delivered",
+    "decision": "proposed",
+    "term": "draft",
+    "architecture": "draft",
+    "design": "draft",
+}
 REVIEWED_STATES = {
     "feature": {"accepted"},
     "decision": {"accepted", "superseded"},
     "term": {"active", "retired"},
+    "architecture": {"active", "retired"},
+    "design": {"active", "retired"},
 }
 
 
@@ -315,10 +338,15 @@ def parse_args():
     cmds = cli.add_subparsers(dest="action", required=True)
     init = cmds.add_parser("init", help="initialize a register in the current Git worktree root")
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
-    new = cmds.add_parser(
-        "new", help="register an intent, a decision with rationale, or a term with definition"
-    )
+    new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
+    new.add_argument(
+        "--feature",
+        metavar="ID",
+        action="append",
+        default=[],
+        help="affected Feature, repeat for shared Designs",
+    )
     new.add_argument("--title", required=True)
     new.add_argument("--slug", help="immutable short name, e.g. offline-install")
     content = new.add_mutually_exclusive_group(required=True)
@@ -363,8 +391,22 @@ def parse_args():
     return cli.parse_args()
 
 
+def add_open_link(source, target):
+    if target["uid"] in source["links"]:
+        return
+    require(
+        source["state"] == DRAFT[source["type"]]
+        or (source["type"] == "feature" and source["state"] in ("active", "delivered")),
+        f"{source['uid']}: expected an open source document",
+    )
+    add_reference(source, target)
+
+
 def change(root, args, record, ours, index, register):
     kind, state = record["type"], record["state"]
+    if kind in ("architecture", "design") and state == "draft" and record["uid"] in ours:
+        previous = blob_record(root, ours[record["uid"]].blob)
+        require(previous["state"] != "active", "commit the reopened revision before editing")
     if args.action == "state":
         require(args.target in STATES[kind][state], f"invalid transition {state} -> {args.target}")
         approving = state == REVIEW_FROM[kind] and args.target in REVIEWED_STATES[kind]
@@ -390,6 +432,12 @@ def change(root, args, record, ours, index, register):
             record["approval"] = {"commit": commit, "blob": blob}
         else:
             require(args.reviewed is None, "--reviewed applies only to an approval transition")
+        if kind in ("architecture", "design") and args.target == "draft":
+            require(
+                record["uid"] in ours and blob_record(root, ours[record["uid"]].blob) == record,
+                "commit the active receipt before opening a revision",
+            )
+            record["approval"] = None
         record["state"] = args.target
     elif args.action == "edit":
         require(
@@ -410,8 +458,7 @@ def change(root, args, record, ours, index, register):
                 args.target in index and args.target != record["uid"],
                 "expected a different registered target",
             )
-            if args.target not in record["links"]:
-                add_reference(record, index[args.target])
+            add_open_link(record, index[args.target])
             return
         require(kind == "feature" and state != "accepted", "expected an open feature")
         if args.action == "link":
@@ -432,6 +479,7 @@ def renumber(root, uid, index, ours, incoming, register):
     record = index[uid]
     kind = record["type"]
     require(record["state"] == DRAFT[kind], f"{uid}: only an initial-state draft can be renumbered")
+    require(not ours[uid].ever_reviewed, f"{uid}: previously approved ID cannot be renumbered")
     require(
         not git(root, "status", "--porcelain", "--untracked-files=all"),
         "repair requires a clean worktree to inspect references on the owning branch",
@@ -488,6 +536,7 @@ def renumber(root, uid, index, ours, incoming, register):
     changes[location(replacement, register)] = (None, record_bytes(replacement))
     del index[uid]
     index[new] = replacement
+    validate_design_links(index)
     for ref in index.values():
         validate(root, ref, index, register)
     if (root / register / CONFIG).exists():
@@ -520,6 +569,7 @@ def main():
         register = discover(root, tree=tree)
         parents = checked_parents(root)
         index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
+        validate_design_links(index)
         scaffold = {}
         if not staged and not (args.action == "list" and args.markdown):
             scaffold = read_scaffold(root, register)
@@ -528,7 +578,7 @@ def main():
             for uid, entry in parent.items():
                 if uid in index:
                     require(entry.register == register, f"{uid}: register root changed")
-                preserve_approval(root, uid, entry, index.get(uid))
+                preserve_approval(root, uid, entry, index.get(uid), parents if len(parents) > 1 else ())
         ours = parents[0]
         if args.action in ("check-merge", "renumber-draft"):
             require(
@@ -565,6 +615,23 @@ def main():
             return
         if args.action == "new":
             require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            if register == DOCS and args.type in ("design", "architecture"):
+                require(
+                    has_lf_rules(scaffold[register / ATTRIBUTES]),
+                    "append the scoped Architecture and Design LF rules to docs/.gitattributes",
+                )
+            if args.type == "design":
+                require(
+                    args.feature
+                    and all(f in index and index[f]["type"] == "feature" for f in args.feature),
+                    "supply --feature with each affected Feature ID",
+                )
+                require(
+                    all(index[f]["state"] != "accepted" for f in args.feature),
+                    "cannot change an accepted Feature",
+                )
+            else:
+                require(not args.feature, "--feature applies only to a Design")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
             record = dict(
@@ -590,12 +657,40 @@ def main():
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
             change(root, args, record, ours, index, register)
-        record["links"] = document_ids(record)
-        validate(root, record, index, register)
         creating = args.action == "new"
+        record["links"] = document_ids(record)
         index[record["uid"]] = record
-        path = location(record, register)
-        changes = {path: (None if creating else (root / path).read_bytes(), record_bytes(record))}
+        changed = {record["uid"]}
+        if creating and record["type"] == "design":
+            for feature in args.feature:
+                add_open_link(record, index[feature])
+            partners = [uid for uid in record["links"] if kind_of(uid) == "feature"]
+        elif (
+            args.action == "link"
+            and args.target in index
+            and {record["type"], index[args.target]["type"]} == {"feature", "design"}
+        ):
+            partners = [args.target]
+        else:
+            partners = []
+        for uid in partners:
+            require(uid in index, f"unknown affected Feature {uid}")
+            if record["uid"] not in index[uid]["links"]:
+                add_open_link(index[uid], record)
+                changed.add(uid)
+        changes = {}
+        for uid in changed:
+            updated_record = index[uid]
+            validate(root, updated_record, index, register)
+            for parent in parents:
+                if uid in parent:
+                    preserve_approval(
+                        root, uid, parent[uid], updated_record, parents if len(parents) > 1 else ()
+                    )
+            path = location(updated_record, register)
+            previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
+            changes[path] = (previous, record_bytes(updated_record))
+        validate_design_links(index)
         index_path = register / INDEX
         if register / CONFIG in scaffold and scaffold[index_path] != (
             updated := render_index(index, register)
