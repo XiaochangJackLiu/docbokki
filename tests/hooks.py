@@ -292,6 +292,80 @@ def test_lf_checkout(tmp, tool):
     )
 
 
+def test_mixed_docs(tmp, tool):
+    repo = tmp / "mixed"
+    run(tmp, "git", "init", "-qb", "main", repo)
+    docs = repo / "docs"
+    (docs / "terms").mkdir(parents=True)
+    manual = docs / "README.md"
+    manual.write_bytes(b"Hand-written README.\r\n")
+    guide = docs / "terms" / "guide.bin"
+    guide.write_bytes(bytes(range(256)))
+    docs.joinpath("pointer").symlink_to("README.md")
+
+    def unmanaged():
+        return [
+            (p.lstat().st_ino, p.lstat().st_mtime_ns, p.read_bytes())
+            for p in (manual, guide, docs / "pointer")
+        ]
+
+    before = unmanaged()
+    run(repo, *tool, "init")
+    run(repo, *tool, "new", "decision", "--title", "Use Git", "--text", "Keep provenance.")
+    run(
+        repo,
+        *tool,
+        "new",
+        "feature",
+        "--title",
+        "Example",
+        "--text",
+        "Check the [guide](../../terms/guide.bin).",
+    )
+    assert run(repo, *tool, "init") == "Already initialized."
+    assert unmanaged() == before
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Start a mixed documentation tree")
+    other = tmp / "other-docs"
+    run(tmp, "git", "clone", "-q", "--no-local", repo, other)
+    for work, title in ((repo, "First"), (other, "Second")):
+        assert run(work, *tool, "new", "term", "--title", title, "--text", title) == "T-00001"
+        run(work, *tool, "link", "F-00001", "T-00001")
+        run(work, "git", "add", "docs")
+        run(work, "git", "commit", "-qm", "Register a local definition")
+    run(repo, "git", "fetch", "-q", other, "main:refs/heads/other")
+    run(repo, *tool, "check-merge", "other", error="independent allocations")
+    assert run(repo, *tool, "renumber-draft", "T-00001", "--against", "other") == "T-00001 -> T-00002"
+    run(repo, *tool, "state", "F-00001", "active")
+    index = (docs / "index.md").read_text()
+    assert index.index("## Features") < index.index("## Decisions") < index.index("## Terms")
+    for entry in ("F-00001", "D-00001", "T-00002", "— active", "— proposed", "— draft"):
+        assert entry in index
+    assert "T-00001" not in index
+    assert "T-00002-first.md#definition" in run(repo, *tool, "show", "F-00001")
+    assert unmanaged() == before
+    run(repo, "git", "add", "docs")
+    run(repo, *tool, "check", "--staged")
+    run(repo, "git", "commit", "-qm", "Repair the draft allocation")
+    run(repo, *tool, "check-merge", "other")
+    marker = repo / "records/docbokki.toml"
+    marker.parent.mkdir()
+    marker.write_text("register_version = 1\n")
+    run(repo, *tool, "check", error="ambiguous register")
+    run(repo, *tool, "init", "--dry-run", error="ambiguous register")
+    run(repo, "git", "add", marker)
+    marker.unlink()
+    assert run(repo, *tool, "check") == "OK: 3 records"
+    run(repo, *tool, "check", "--staged", error="ambiguous register")
+    run(repo, "git", "rm", "--cached", "-q", marker)
+    (docs / ".gitattributes").unlink()
+    run(repo, *tool, "check", error="docs/.gitattributes")
+    assert unmanaged() == before
+    print(
+        "PASS mixed docs, grouped status index, legacy marker ambiguity, staged selection and safe draft renumber"
+    )
+
+
 def test_distribution(tmp, repo):
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
     assert version == "docbokki 0.3.3rc2"
@@ -315,6 +389,7 @@ def test_distribution(tmp, repo):
         run(tmp, *tool, removed, error="invalid choice")
     test_init(tmp, tool)
     test_init_conflicts(tmp, tool)
+    test_mixed_docs(tmp, tool)
     test_wheel_worktrees(tmp, tool)
     test_lf_checkout(tmp, tool)
     print("PASS root checkout and uvx-installed wheel use the same CLI version")
