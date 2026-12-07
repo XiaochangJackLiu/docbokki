@@ -12,11 +12,18 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-PREFIX = {"feature": "F", "decision": "D", "term": "T"}
+PREFIX = {"feature": "F", "decision": "D", "term": "T", "architecture": "A", "design": "DS"}
+FOLDERS = {
+    "feature": "features",
+    "decision": "decisions",
+    "term": "terms",
+    "architecture": "architecture",
+    "design": "design",
+}
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
-UID = re.compile(r"[FDT]-(?!00000)[0-9]{5}")
+UID = re.compile(r"(?:DS|[FDTA])-(?!00000)[0-9]{5}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-BARE_ID = re.compile(r"(?<![A-Za-z0-9])[FDT]-[0-9]{5}(?![A-Za-z0-9])")
+BARE_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTA])-[0-9]{5}(?![A-Za-z0-9])")
 FRONT_FIELDS = (
     "schema",
     "uid",
@@ -45,10 +52,20 @@ LEGACY = Path("records")
 DOCS = Path("docs")
 
 
+def formal_name(name):
+    # Reserve the new namespaces even when the numeric suffix is malformed.
+    return UID.match(name) is not None or re.match(r"(?:A|DS)-[0-9]", name) is not None
+
+
+def kind_of(uid):
+    return KIND[uid.partition("-")[0]]
+
+
 def filename(uid, slug=None, register=LEGACY):
-    kind = KIND[uid[0]]
-    base = register / (kind + "s")
-    folder = base / uid if kind == "feature" else base
+    kind = kind_of(uid)
+    folder = register / FOLDERS[kind]
+    if kind == "feature":
+        folder /= uid
     return folder / (f"{uid}-{slug}.md" if slug is not None else f"{uid}.json")
 
 
@@ -58,13 +75,14 @@ def location(record, register=LEGACY):
 
 def path_uid(name):
     path = Path(name)
-    uid = path.name[:7]
-    if not path.parts or Path(path.parts[0]) not in (LEGACY, DOCS) or not UID.fullmatch(uid):
+    match = UID.match(path.name)
+    if not match or not path.parts or Path(path.parts[0]) not in (LEGACY, DOCS):
         return None
+    uid = match.group()
     register = Path(path.parts[0])
-    if path == filename(uid, register=register):
+    if kind_of(uid) in ("feature", "decision", "term") and path == filename(uid, register=register):
         return uid
-    slug = path.stem[8:]
+    slug = path.stem[len(uid) + 1 :]
     if len(slug) <= 40 and SLUG.fullmatch(slug) and path == filename(uid, slug, register):
         return uid
     return None
@@ -230,6 +248,22 @@ def validate_references(record, index, check_local_file, register=LEGACY):
     for text in body_fields(record):
         links, plain = references(text)
         validate_links(record, index, links, plain, check_local_file, register)
+
+
+def validate_design_links(index):
+    """The Markdown links in each endpoint are the complete association."""
+    for uid, record in index.items():
+        if record["type"] not in ("design", "feature"):
+            continue
+        target_kind = "feature" if record["type"] == "design" else "design"
+        related = [target for target in record["links"] if kind_of(target) == target_kind]
+        if record["type"] == "design":
+            require(related, f"{uid}: a Design must link to at least one affected Feature")
+        for target in related:
+            require(
+                target in index and uid in index[target]["links"],
+                f"{uid} and {target}: missing reciprocal link; use docbokki link",
+            )
 
 
 def validate_links(record, index, links, plain, check_local_file, register):

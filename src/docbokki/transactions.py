@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from .documents import DOCS, LEGACY, path_uid, require
-from .identity import git
+from .git import git
 
 
 def journal_path(root):

@@ -1,6 +1,6 @@
 [project]
 name = "docbokki"
-version = "0.3.3rc2"
+version = "0.3.3rc3"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Script-managed feature, decision and terminology records for Git repositories"

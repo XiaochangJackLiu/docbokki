@@ -2,12 +2,14 @@
 
 <img src="assets/brand/docbokki-icon.png" width="200" alt="Three pieces of tteokbokki labeled accepted, pending, and LGTM.">
 
-A Python CLI and Agent Skill for keeping features, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
+A Python CLI and Agent Skill for keeping architecture, features, designs, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
 
 ## Read this repository’s register
 
-- [Read and verify Markdown records](records/features/F-00002/F-00002-markdown-records.md) documents this migration.
-- [Self-host the docbokki register](records/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
+Start with the [document index](docs/index.md) or read the [runtime architecture](docs/architecture/A-00002-runtime.md). The [former register entry](records/README.md) leads to the index. Old commit-pinned record links retain their original paths. For an old branch-relative deep link, use the index or the [pre-move register](https://github.com/XiaochangJackLiu/docbokki/tree/50104c0ff657342d48cbfc836140619ffdd2954b6585c2cbd677b92cc996c581/records).
+
+- [Read and verify Markdown records](docs/features/F-00002/F-00002-markdown-records.md) documents this migration.
+- [Self-host the docbokki register](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
 
 ```sh
 docbokki list
@@ -26,7 +28,7 @@ uv tool install --python 3.13 .
 docbokki --version
 ```
 
-If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc2-py3-none-any.whl` with its actual path.
+If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc3-py3-none-any.whl` with its actual path.
 
 For agents, copy [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, keeping the basename `docbokki`. It contains the [instructions](.agents/skills/docbokki/SKILL.md) and workflow reference. Make the installed `docbokki` command available on the agent’s PATH. From the target Git worktree root, run:
 
@@ -47,7 +49,7 @@ docs/
 └── .gitattributes
 ```
 
-Open `docs/index.md` to browse Features, Decisions and Terms by ID, title and state. Their directories appear on first registration. You can link to the index from a human-written README. Guides and other project files stay in place.
+Open `docs/index.md` to browse Architecture, Features, Designs, Decisions and Terms by ID, title and state. Their directories appear on first registration. You can link to the index from a human-written README. Guides and other project files stay in place.
 
 Use `init --dry-run` to preview the paths. Repeating `init` verifies the scaffold. An existing unmanaged index, conflicting attributes or a partial register produces an error before installation. Inspect the named paths and reconcile conflicts explicitly. Existing custom attributes can be retained by appending the generated scoped LF rules to them before initialization. Staged changes and both register markers are checked. The scoped attributes keep managed files on LF.
 
@@ -69,7 +71,7 @@ uv run --locked docbokki check
 uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 uv build
-uvx --from ./dist/docbokki-0.3.3rc2-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.3.3rc3-py3-none-any.whl docbokki --version
 ```
 
 The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. A local wheel can be installed before any package index release.
