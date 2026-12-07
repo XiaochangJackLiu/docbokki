@@ -2,7 +2,7 @@
 
 <img src="assets/brand/docbokki-icon.png" width="200" alt="Three pieces of tteokbokki labeled accepted, pending, and LGTM.">
 
-An Agent Skill for keeping features, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
+A Python CLI and Agent Skill for keeping features, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
 
 ## Read this repository’s register
 
@@ -17,16 +17,18 @@ docbokki check
 sh tests/run.sh
 ```
 
-## Install the skill
+## Install the CLI and skill
 
-Install the local wheel with Git, uv and CPython 3.13.5 or later in the 3.13 series. Use its actual path in the install command. The packaged command is `docbokki` for both people and agents.
+With Git, uv and CPython 3.13.5 or later in the 3.13 series, install the command from the root of this checkout:
 
 ```sh
-uv tool install --python 3.13 ./dist/docbokki-0.3.3rc1-py3-none-any.whl
+uv tool install --python 3.13 .
 docbokki --version
 ```
 
-Copy the tracked contents of [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, preserving the basename `docbokki`. The skill includes [its instructions](.agents/skills/docbokki/SKILL.md), reference, license and the matching Python package. You can also install the command from this directory with `uv tool install --python 3.13 ./.agents/skills/docbokki`. The console command must be on the agent’s PATH.
+If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc1-py3-none-any.whl` with its actual path.
+
+For agents, copy [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, keeping the basename `docbokki`. It contains the [instructions](.agents/skills/docbokki/SKILL.md) and workflow reference. Make the installed `docbokki` command available on the agent’s PATH. From the target Git worktree root, run:
 
 ```sh
 docbokki init --dry-run
@@ -48,13 +50,14 @@ See the [format and workflow reference](.agents/skills/docbokki/references/recor
 
 ## Develop and install the CLI
 
-Development and the regression suite pin CPython 3.13.18. From a clean checkout, use `uv run --locked docbokki check`. The root development project installs the local editable package and the pinned Ruff formatter and linter. The skill and wheel provide the same version of the CLI. The Python implementation lives once, under the skill’s `scripts/docbokki/`.
+The root `pyproject.toml` defines the Python package in `src/docbokki/`. Development uses CPython 3.13.18 and the root `uv.lock`. Run the following commands from the repository root:
 
 ```sh
 scripts/install-hooks
-uv run --locked ruff format --check .agents/skills/docbokki/scripts scripts tests
-uv run --locked ruff check .agents/skills/docbokki/scripts scripts tests
-uv build --out-dir dist .agents/skills/docbokki
+uv run --locked docbokki check
+uv run --locked ruff format --check src scripts tests
+uv run --locked ruff check src scripts tests
+uv build
 uvx --from ./dist/docbokki-0.3.3rc1-py3-none-any.whl docbokki --version
 ```
 
@@ -62,4 +65,4 @@ The installer enables tracked Git hooks for this clone. Before committing, the h
 
 ## License
 
-docbokki is distributed under the [MIT License](.agents/skills/docbokki/LICENSE). Copyright (c) 2026 Xiaochang Jack Liu.
+docbokki is distributed under the [MIT License](LICENSE). Copyright (c) 2026 Xiaochang Jack Liu.

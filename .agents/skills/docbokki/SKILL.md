@@ -1,13 +1,13 @@
 ---
 name: docbokki
 description: Register and review Features, Decisions and Terms as Markdown documents in Git. Use when a change needs stable document links, traceable implementation evidence, or exact-version approval.
-license: MIT. See LICENSE for the full text.
+license: MIT
 metadata:
   version: "0.3.3rc1"
 compatibility: Requires Git with full history and docbokki 0.3.3rc1 on PATH. Use CPython 3.13.5 or later in the 3.13 series.
 ---
 
-Use the installed `docbokki` console command from the target Git worktree. The commands below are subcommands of `docbokki`. To install the matching CLI from this skill directory, run `uv tool install --python 3.13 .` here once.
+Use the installed `docbokki` console command from the target Git worktree. The commands below are subcommands of `docbokki`. Install the matching CLI by running `uv tool install --python 3.13 .` from the root of the docbokki source checkout, or install its wheel. Confirm the version with `docbokki --version`.
 
 For a new project, run `docbokki init --dry-run` and then `docbokki init` from the Git worktree root. Open `records/README.md` for the generated document index. Commit the generated `records/.gitattributes` with the scaffold. For a CRLF error in an existing register, follow the [LF checkout procedure](references/records.md#lf-checkouts-and-existing-registers). If initialization reports a conflict, inspect the named files before changing anything.
 

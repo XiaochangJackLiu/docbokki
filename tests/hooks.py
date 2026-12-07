@@ -284,10 +284,9 @@ def test_lf_checkout(tmp, tool):
 
 
 def test_distribution(tmp, repo):
-    package = ".agents/skills/docbokki"
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
     assert version == "docbokki 0.3.3rc1"
-    run(repo, "uv", "build", "--out-dir", tmp / "dist", package)
+    run(repo, "uv", "build", "--out-dir", tmp / "dist")
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
         assert "docbokki/records.py" in archive.namelist()
@@ -297,7 +296,6 @@ def test_distribution(tmp, repo):
         assert b"License-Expression: MIT" in archive.read(metadata).splitlines()
         assert b"License-File: LICENSE" in archive.read(metadata).splitlines()
         notice = (repo / "LICENSE").read_bytes()
-        assert (repo / package / "LICENSE").read_bytes() == notice
         assert archive.read(metadata.removesuffix("METADATA") + "licenses/LICENSE") == notice
         assert not any(name.startswith((".agents/", "tests/", "records/")) for name in archive.namelist())
     tool = ["uvx", "--python", "3.13.18", "--from", wheel, "docbokki"]
@@ -310,7 +308,7 @@ def test_distribution(tmp, repo):
     test_init_conflicts(tmp, tool)
     test_wheel_worktrees(tmp, tool)
     test_lf_checkout(tmp, tool)
-    print("PASS locked checkout, standalone skill and uvx-installed local wheel use the same CLI version")
+    print("PASS root checkout and uvx-installed wheel use the same CLI version")
 
 
 if __name__ == "__main__":

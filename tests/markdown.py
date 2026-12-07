@@ -1,4 +1,4 @@
-"""End-to-end tests. Run with the skill's locked Python environment (tests/run.sh)."""
+"""End-to-end tests. Run with the project's locked Python environment (tests/run.sh)."""
 
 import json
 import os
@@ -13,7 +13,7 @@ import yaml
 from markdown_it import MarkdownIt
 
 PROJECT = Path(__file__).resolve().parents[1]
-PACKAGE = Path(".agents/skills/docbokki")
+SKILL = Path(".agents/skills/docbokki")
 BASE = "500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150"
 ENV = dict(
     os.environ,
@@ -40,25 +40,24 @@ def commit(repo, message):
 
 
 def install(repo):
-    names = run(PROJECT, "git", "ls-files", "--", PACKAGE).splitlines()
+    names = run(PROJECT, "git", "ls-files", "--", SKILL).splitlines()
     for name in names:
         target = repo / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(PROJECT / name, target)
-    skill = repo / PACKAGE
+    skill = repo / SKILL
     header, body = (skill / "SKILL.md").read_text().split("---\n", 2)[1:]
     meta = yaml.safe_load(header)
     assert meta["name"] == skill.name == "docbokki" and 1 <= len(meta["description"]) <= 1024
     assert (
         meta["metadata"]["version"]
-        == tomllib.loads((skill / "pyproject.toml").read_text())["project"]["version"]
+        == tomllib.loads((PROJECT / "pyproject.toml").read_text())["project"]["version"]
     )
     assert body.strip() and (skill / "references/records.md").is_file()
-    assert not (repo / "docbokki").exists() and not (skill / ".venv").exists()
-    assert not (skill / "scripts/run").exists()
+    assert {item.name for item in skill.iterdir()} == {"SKILL.md", "references"}
     tool_home = repo.parent / "skill-tools"
     ENV.update(UV_TOOL_DIR=str(tool_home / "envs"), UV_TOOL_BIN_DIR=str(tool_home / "bin"))
-    run(repo, "uv", "tool", "install", "--python", "3.13.18", skill)
+    run(PROJECT, "uv", "tool", "install", "--python", "3.13.18", ".")
     return tool_home / "bin" / "docbokki"
 
 
@@ -102,7 +101,7 @@ def test_package(tmp):
     assert not list((repo / "records").rglob("*.json"))
     run(repo, cli, "check")
     print(
-        "PASS standalone skill installation, new/check/show, Markdown reading and rendered definition link"
+        "PASS root-installed CLI with copied skill, new/check/show, Markdown reading and rendered definition link"
     )
 
     for bad, error in [
