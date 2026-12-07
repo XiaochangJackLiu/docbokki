@@ -1,5 +1,7 @@
 # docbokki
 
+<img src="assets/brand/docbokki-icon.png" width="200" alt="Three pieces of tteokbokki labeled accepted, pending, and LGTM.">
+
 An Agent Skill for keeping features, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
 
 ## Read this repository’s register
