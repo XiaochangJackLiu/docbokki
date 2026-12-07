@@ -74,10 +74,12 @@ def discover(root, *, tree=None, initializing=False, incoming=False):
         file = root / path
         return file.read_bytes() if file.is_file() and not file.is_symlink() else b""
 
+    candidates = visible | previous
+
     def marked(base):
         return (
-            base / CONFIG in visible | previous
-            or any(p.parts[0] == str(base) and reserved(p) for p in visible | previous)
+            base / CONFIG in candidates
+            or any(p.parts[0] == str(base) and reserved(p) for p in candidates)
             or content(base / INDEX).startswith(INDEX_HEADER.encode())
             or (base == LEGACY and content(base / ENTRY) == INTRO)
             or (base == DOCS and content(base / ATTRIBUTES) == LF_RULES)
@@ -140,6 +142,14 @@ def read_scaffold(root, register):
     return files
 
 
+def has_lf_rules(data):
+    rules = [
+        line.strip() for line in data.splitlines() if line.strip() and not line.lstrip().startswith(b"#")
+    ]
+    required = LF_RULES.splitlines()
+    return rules[-len(required) :] == required
+
+
 def validate_scaffold(files, records, register):
     if (
         register == LEGACY
@@ -154,7 +164,7 @@ def validate_scaffold(files, records, register):
             raise ValueError(f"CRLF in {path.as_posix()}; {lf_guidance(register)}")
         if path == DOCS / ATTRIBUTES:
             require(
-                current is not None and all(rule in current.splitlines() for rule in LF_RULES.splitlines()),
+                current is not None and has_lf_rules(current),
                 f"conflict at {path}: missing scoped LF rules",
             )
             continue
@@ -168,14 +178,6 @@ def initialize(root, dry_run, read_all):
     require(not directory.is_symlink(), f"conflict at {register}: unexpected symlink")
     require(not directory.exists() or directory.is_dir(), f"conflict at {register}: expected a directory")
     files = read_scaffold(root, register)
-    if register / CONFIG in files:
-        validate_scaffold(files, read_all(root, register), register)
-        print("Already initialized.")
-        if not (directory / ATTRIBUTES).exists():
-            print(lf_guidance(register))
-        return
-    require(register == DOCS, "conflict at records: existing legacy register without docbokki.toml")
-    initial = {**scaffold_contents(register, {}), register / ATTRIBUTES: LF_RULES}
     tracked = {
         Path(os.fsdecode(p))
         for p in subprocess.check_output(
@@ -183,6 +185,27 @@ def initialize(root, dry_run, read_all):
         ).split(b"\0")
         if p
     }
+    other = LEGACY if register == DOCS else DOCS
+    require(
+        other / CONFIG not in tracked
+        and not any(p.parts[0] == str(other) and reserved(p) for p in tracked),
+        f"conflict with staged register in {other}",
+    )
+    if register / CONFIG in files:
+        validate_scaffold(files, read_all(root, register), register)
+        print("Already initialized.")
+        if not (directory / ATTRIBUTES).exists():
+            print(lf_guidance(register))
+        return
+    require(register == DOCS, "conflict at records: existing legacy register without docbokki.toml")
+    initial = scaffold_contents(register, {})
+    attr = register / ATTRIBUTES
+    if attr in files:
+        require(
+            has_lf_rules(files[attr]),
+            f"conflict at {attr}: preserve existing rules and append the scoped LF rules",
+        )
+        del initial[attr]
     tip = head(root)
     if tip:
         tracked |= names_at(root, tip)

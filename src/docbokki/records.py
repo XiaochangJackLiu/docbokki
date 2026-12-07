@@ -504,7 +504,9 @@ def main():
     root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
     with locked(root):
         if args.action == "init":
-            require(not journal_path(root).exists(), "pending transaction; resolve it before init")
+            if journal_path(root).exists():
+                require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
+                recover(root)
             initialize(root, args.dry_run, read_all)
             return
         staged = args.action == "check" and args.staged

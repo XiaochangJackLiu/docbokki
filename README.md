@@ -49,7 +49,7 @@ docs/
 
 Open `docs/index.md` to browse Features, Decisions and Terms by ID, title and state. Their directories appear on first registration. You can link to the index from a human-written README. Guides and other project files stay in place.
 
-Use `init --dry-run` to preview the paths. Repeating `init` verifies the scaffold. An existing unmanaged index, conflicting attributes or a partial register produces an error before installation. Inspect the named paths and reconcile conflicts explicitly. Staged changes and both register markers are checked. The scoped attributes keep managed files on LF.
+Use `init --dry-run` to preview the paths. Repeating `init` verifies the scaffold. An existing unmanaged index, conflicting attributes or a partial register produces an error before installation. Inspect the named paths and reconcile conflicts explicitly. Existing custom attributes can be retained by appending the generated scoped LF rules to them before initialization. Staged changes and both register markers are checked. The scoped attributes keep managed files on LF.
 
 Existing version 1 and pre-scaffold `records/` registers keep their paths, IDs and approvals. Use `new` directly in a legacy register. New projects should run `init` first. If both roots contain register data, resolve the ambiguity before continuing. After a merge, regenerate a managed index from resolved records with `docbokki list --markdown`, review the output and save it at the existing index path. Run `docbokki check` and stage the result.
 

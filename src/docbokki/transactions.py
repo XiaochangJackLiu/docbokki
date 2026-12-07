@@ -44,12 +44,14 @@ def recover(root):
     journal = journal_path(root)
     if not journal.exists():
         return
-    name = journal.read_text()
+    marker = journal.read_text()
+    per_file = marker.startswith("files-v1 ")
+    name = marker.removeprefix("files-v1 ")
     require(re.fullmatch(r"\.docbokki-stage-[a-zA-Z0-9_-]+", name), "invalid pending transaction")
     stage = root / name
     require(stage.is_dir() and not stage.is_symlink(), "pending transaction data unavailable")
     manifest = stage / "changes.json"
-    if not manifest.is_file():
+    if not per_file:
         # A previous CLI may have stopped in its legacy whole-register rename.
         current, old, new = root / LEGACY, stage / "before", stage / LEGACY
         if new.exists():
@@ -59,6 +61,7 @@ def recover(root):
             new.rename(current)
         require(current.is_dir() and old.is_dir(), "incomplete legacy transaction")
     else:
+        require(manifest.is_file() and not manifest.is_symlink(), "missing transaction manifest")
         operations = json.loads(manifest.read_text())
         for i, (name, before, after) in enumerate(operations):
             path = Path(name)
@@ -78,7 +81,11 @@ def recover(root):
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if before is None:
-                    os.link(stage / str(i), target)
+                    if os.name == "nt":
+                        # Windows rename fails if another file has appeared at the destination.
+                        (stage / str(i)).rename(target)
+                    else:
+                        os.link(stage / str(i), target)
                 else:
                     (stage / str(i)).replace(target)
         for name, _, after in operations:
@@ -106,7 +113,7 @@ def apply_changes(root, changes):
                 (stage / str(i)).write_bytes(after)
         (stage / "changes.json").write_text(json.dumps(manifest))
         with tempfile.NamedTemporaryFile(mode="w", dir=journal.parent, delete=False) as marker:
-            marker.write(stage.name)
+            marker.write("files-v1 " + stage.name)
             marker.flush()
             os.fsync(marker.fileno())
         Path(marker.name).replace(journal)
