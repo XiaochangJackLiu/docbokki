@@ -20,7 +20,7 @@ sh tests/run.sh
 Install the local wheel with Git, uv and CPython 3.13.5 or later in the 3.13 series. Use its actual path in the install command. The packaged command is `docbokki` for both people and agents.
 
 ```sh
-uv tool install --python 3.13 ./dist/docbokki-0.3.2-py3-none-any.whl
+uv tool install --python 3.13 ./dist/docbokki-0.3.3rc1-py3-none-any.whl
 docbokki --version
 ```
 
@@ -40,7 +40,7 @@ From the root of a new Git worktree, `init` creates four files under `records/`.
 
 The CLI maintains the index when documents are created, retitled or renumbered. If a merge changes the document list, regenerate the index from the resolved records with `docbokki list --markdown > records/index.md`, then run `docbokki check` and stage the result.
 
-Use a full Git history. Docbokki writes formal files as UTF-8 with LF line endings. For a register created with an older CLI or directly with `new`, follow the [LF checkout instructions](.agents/skills/docbokki/references/records.md#lf-checkouts-and-existing-registers) before creating another worktree on a machine that converts line endings. A first installation may download Python and dependencies. The 0.3.2 wheel passed Linux regression tests and an independent native Windows 11 smoke test using CPython 3.13.5, offline uvx and two concurrent Git worktrees.
+Use a full Git history. Docbokki writes formal files as UTF-8 with LF line endings. For a register created with an older CLI or directly with `new`, follow the [LF checkout instructions](.agents/skills/docbokki/references/records.md#lf-checkouts-and-existing-registers) before creating another worktree on a machine that converts line endings. A first installation may download Python and dependencies. The historical 0.3.2 wheel passed Linux and native Windows 11 verification. The 0.3.3rc1 candidate adds validation of archived schema-2 sources in a SHA-256 import. See the [relocation scope](history/README.md).
 
 See the [format and workflow reference](.agents/skills/docbokki/references/records.md) for clickable links, short names, exact-byte approval and cross-clone collisions.
 
@@ -53,7 +53,7 @@ scripts/install-hooks
 uv run --locked ruff format --check .agents/skills/docbokki/scripts scripts tests
 uv run --locked ruff check .agents/skills/docbokki/scripts scripts tests
 uv build --out-dir dist .agents/skills/docbokki
-uvx --from ./dist/docbokki-0.3.2-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.3.3rc1-py3-none-any.whl docbokki --version
 ```
 
 The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. A local wheel can be installed before any package index release.

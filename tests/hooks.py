@@ -268,7 +268,7 @@ def test_lf_checkout(tmp, tool):
 def test_distribution(tmp, repo):
     package = ".agents/skills/docbokki"
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
-    assert version == "docbokki 0.3.2"
+    assert version == "docbokki 0.3.3rc1"
     run(repo, "uv", "build", "--out-dir", tmp / "dist", package)
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:

@@ -4,7 +4,7 @@ requires-python = "==3.13.18"
 
 [[package]]
 name = "docbokki"
-version = "0.3.2"
+version = "0.3.3rc1"
 source = { editable = ".agents/skills/docbokki" }
 dependencies = [
     { name = "markdown-it-py" },
@@ -19,7 +19,7 @@ requires-dist = [
 
 [[package]]
 name = "docbokki-development"
-version = "0.3.2"
+version = "0.3.3rc1"
 source = { virtual = "." }
 dependencies = [
     { name = "docbokki" },

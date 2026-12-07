@@ -1,10 +1,10 @@
 [project]
 name = "docbokki-development"
-version = "0.3.2"
+version = "0.3.3rc1"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = "==3.13.18"
-dependencies = ["docbokki==0.3.2"]
+dependencies = ["docbokki==0.3.3rc1"]
 
 [dependency-groups]
 dev = ["ruff==0.17.6"]

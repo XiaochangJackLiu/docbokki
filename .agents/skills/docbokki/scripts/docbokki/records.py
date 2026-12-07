@@ -149,6 +149,39 @@ def unique_strings(values):
     return isinstance(values, list) and all(nonempty(v) for v in values) and len(set(values)) == len(values)
 
 
+def validate_legacy_source(root, record, source):
+    require(
+        isinstance(source, dict)
+        and source.keys() == {"commit", "blob"}
+        and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in source.values()),
+        "invalid migration source",
+    )
+    commit, blob = source["commit"], source["blob"]
+    original = blob_record(root, blob)
+    require(
+        original.get("schema") == 2
+        and original.get("type") == record["type"]
+        and original.get("uid") == record["uid"],
+        "migration source identity mismatch",
+    )
+    path = filename(record["uid"]).as_posix()
+    # Historical registers store schema-2 documents at their canonical path.
+    entry = git(root, "--literal-pathspecs", "ls-tree", commit, "--", path)
+    if not entry:
+        # A SHA-256 import keeps the old JSON out of the live register. Require
+        # a regular blob at the exact archived path in a native ancestor commit.
+        require(
+            len(commit) == len(blob) == 64 and git(root, "merge-base", commit, "HEAD") == commit,
+            "archived migration source must be a native ancestor",
+        )
+        path = f"history/schema-2/{path}.snapshot"
+        entry = git(root, "--literal-pathspecs", "ls-tree", commit, "--", path)
+    require(
+        entry in (f"100644 blob {blob}\t{path}", f"100755 blob {blob}\t{path}"),
+        "migration source does not match historical JSON",
+    )
+
+
 def validate(root, record, index, worktree=None, *, staged_file=None):
     kind = record["type"]
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
@@ -156,23 +189,7 @@ def validate(root, record, index, worktree=None, *, staged_file=None):
         fields |= FEATURE_FIELDS
     if "migrated_from" in record:
         fields.add("migrated_from")
-        source = record["migrated_from"]
-        require(
-            isinstance(source, dict)
-            and source.keys() == {"commit", "blob"}
-            and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in source.values()),
-            "invalid migration source",
-        )
-        original = blob_record(root, source["blob"])
-        require(
-            original.get("schema") == 2
-            and original["type"] == kind
-            and git(
-                root, "rev-parse", "--verify", f"{source['commit']}:{filename(original['uid']).as_posix()}"
-            )
-            == source["blob"],
-            "migration source does not match historical JSON",
-        )
+        validate_legacy_source(root, record, record["migrated_from"])
     require(
         record.keys() == fields and type(record["schema"]) is int and record["schema"] == 3,
         "invalid schema",
