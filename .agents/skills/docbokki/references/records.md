@@ -6,6 +6,14 @@ Each formal record has one UTF-8 Markdown file. YAML front matter carries its ty
 
 The registrar assigns IDs independently from 00001 through 99999 for each type. Architecture files live in `docs/architecture/` (A). Every standalone Design has a repository-wide DS number and lives in `docs/design/`. Use `new design --feature ID` (repeat the option for shared designs). The registrar writes clickable links at both ends in one transaction. Use `link` to associate another open Feature. An association requiring an edit to a closed record fails. Small designs may stay inline in a Feature. A Feature owns the folder named for its ID. File stems combine the ID and slug, as in `docs/features/F-00001/F-00001-offline-install.md`. Decisions and Terms use `docs/decisions/` and `docs/terms/`. Existing `records/` registers retain the same internal structure. Registration derives a lowercase ASCII slug of up to 40 characters from the title. Supply `--slug` for a preferred spelling. A title without ASCII words defaults to the type name. Editing the title keeps the original path.
 
+For example, after registering two open Features, pass their actual IDs on the command line:
+
+```sh
+docbokki new design --title 'Offline cache' --text 'Keep one local copy.' --feature F-00001 --feature F-00002
+```
+
+If the assigned ID is `DS-00001`, the file is `docs/design/DS-00001-offline-cache.md`. A participating Feature uses `[Offline cache](../../design/DS-00001-offline-cache.md "DS-00001")`. The Design links back with the Feature's title and a path relative to `docs/design/`, such as `[Offline install](../features/F-00001/F-00001-offline-install.md "F-00001")`. Both directions are ordinary Markdown. The CLI derives `show --json` links from these bodies.
+
 A formal Markdown link binds the readable label, relative filename and typed target ID. The standard Markdown link title carries the ID. For example, a Feature could include this sentence:
 
 ```markdown
