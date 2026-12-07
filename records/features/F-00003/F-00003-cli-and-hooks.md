@@ -3,8 +3,10 @@ schema: 3
 uid: F-00003
 type: feature
 slug: cli-and-hooks
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150
+  blob: 4cb6e171ba3b83754587ddb22f21a37cc01e40bbb224626ca5ab267c960a308f
 pull_requests: []
 evidence:
 - stage: delivery

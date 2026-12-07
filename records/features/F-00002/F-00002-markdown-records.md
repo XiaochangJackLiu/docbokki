@@ -3,8 +3,10 @@ schema: 3
 uid: F-00002
 type: feature
 slug: markdown-records
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150
+  blob: a2ce69fd011f3adf20314bdccf41c659e814f3bfc856ace53777fcd4336cef9a
 pull_requests: []
 evidence:
 - stage: delivery

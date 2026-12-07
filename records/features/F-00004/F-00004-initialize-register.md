@@ -3,8 +3,10 @@ schema: 3
 uid: F-00004
 type: feature
 slug: initialize-register
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150
+  blob: 7457d11d653bf571298d6b13d24c041645027ce551e1f7bd0d351d6ea8adc799
 pull_requests: []
 evidence:
 - stage: delivery

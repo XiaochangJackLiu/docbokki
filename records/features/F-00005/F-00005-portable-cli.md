@@ -3,8 +3,10 @@ schema: 3
 uid: F-00005
 type: feature
 slug: portable-cli
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150
+  blob: 2f5cfff9eb5fef112218e6806dad981f5ac33f1736cba0ed2faa4b5471396ca3
 pull_requests: []
 evidence:
 - stage: delivery
