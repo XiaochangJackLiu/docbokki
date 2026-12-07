@@ -6,8 +6,10 @@ A Python CLI and Agent Skill for keeping architecture, features, designs, decisi
 
 ## Read this repository’s register
 
-- [Read and verify Markdown records](records/features/F-00002/F-00002-markdown-records.md) documents this migration.
-- [Self-host the docbokki register](records/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
+Start with the [document index](docs/index.md) or read the [runtime architecture](docs/architecture/A-00002-runtime.md). The [former register entry](records/README.md) leads to the index. Old commit-pinned record links retain their original paths. For an old branch-relative deep link, use the index or the [pre-move register](https://github.com/XiaochangJackLiu/docbokki/tree/50104c0ff657342d48cbfc836140619ffdd2954b6585c2cbd677b92cc996c581/records).
+
+- [Read and verify Markdown records](docs/features/F-00002/F-00002-markdown-records.md) documents this migration.
+- [Self-host the docbokki register](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
 
 ```sh
 docbokki list
