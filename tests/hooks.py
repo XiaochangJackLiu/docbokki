@@ -32,6 +32,24 @@ def run(repo, *args, error=None):
 def test_commits(repo):
     run(repo, "scripts/install-hooks")
     assert run(repo, "git", "config", "--local", "core.hooksPath") == ".githooks"
+    fixture = run(
+        repo,
+        "uv",
+        "run",
+        "--locked",
+        "docbokki",
+        "new",
+        "term",
+        "--title",
+        "Hook fixture",
+        "--text",
+        "An isolated fixture definition.",
+    )
+    run(repo, "git", "add", "records")
+    run(repo, "git", "commit", "-qm", "Prepare disposable approval fixture")
+    run(repo, "uv", "run", "--locked", "docbokki", "state", fixture, "active", "--reviewed", "HEAD")
+    run(repo, "git", "add", "records")
+    run(repo, "git", "commit", "-qm", "Review disposable fixture")
     before = run(repo, "git", "rev-parse", "HEAD")
     probe = repo / "probe.py"
     probe.write_text("value=1\n")
@@ -63,9 +81,9 @@ def test_commits(repo):
     run(repo, "git", "add", marker)
     run(repo, "git", "commit", "-qm", "Conflict marker", error="conflict marker")
     run(repo, "git", "rm", "-q", "-f", marker)
-    approved = next((repo / "records/features/F-00002").glob("*.md"))
+    approved = next((repo / "records/terms").glob(f"{fixture}-*.md"))
     original = approved.read_bytes()
-    tampered = original.replace(b"An author can open", b"A reader can open")
+    tampered = original.replace(b"An isolated fixture", b"A changed fixture")
     assert tampered != original
     approved.write_bytes(tampered)
     run(repo, "git", "add", approved)

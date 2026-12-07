@@ -11,3 +11,4 @@ sh tests/smoke.sh
 sh tests/ids.sh
 uv run --managed-python --locked --project .agents/skills/docbokki python tests/markdown.py
 uv run --managed-python --locked python tests/hooks.py
+uv run --managed-python --locked python tests/relocation.py

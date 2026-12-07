@@ -14,7 +14,7 @@ from markdown_it import MarkdownIt
 
 PROJECT = Path(__file__).resolve().parents[1]
 PACKAGE = Path(".agents/skills/docbokki")
-BASE = "d9d649a"
+BASE = "500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150"
 ENV = dict(
     os.environ,
     GIT_AUTHOR_NAME="Fixture",
@@ -133,15 +133,14 @@ def test_existing_register(tmp, cli):
     run(repo, "git", "checkout", "-q", "--detach", BASE)
     paths = run(repo, "git", "ls-files", "records").splitlines()
     before = {path: (repo / path).read_bytes() for path in paths}
-    assert len(before) == 6 and run(repo, cli, "check") == "OK: 6 records"
+    assert len(before) == 7 and run(repo, cli, "check") == "OK: 7 records"
     for path in paths:
         uid = Path(path).name[:7]
         record = json.loads(run(repo, cli, "show", uid, "--json"))
         assert record["uid"] == uid
-        if receipt := record["approval"]:
-            assert run(repo, "git", "rev-parse", f"{receipt['commit']}:{path}") == receipt["blob"]
+        assert record["approval"] is None
         assert (repo / path).read_bytes() == before[path]
-    print("PASS existing documents and exact approval blobs validate without changes")
+    print("PASS all seven fixed review-baseline documents validate without changes")
 
 
 if __name__ == "__main__":
