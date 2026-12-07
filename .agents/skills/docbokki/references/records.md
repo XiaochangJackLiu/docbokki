@@ -4,7 +4,7 @@
 
 Each Feature, Decision and Term has one UTF-8 Markdown file. YAML front matter carries its typed ID, type, immutable slug, state and approval information. A Feature also carries PR URLs and evidence coordinates. The first Markdown heading gives the title. Write intent, rationale or a definition in the body. Verification observations appear as readable paragraphs under the managed Verification notes heading. Use the CLI to manage formal metadata, filenames and evidence, and use `--body-file` to supply prose.
 
-The registrar assigns IDs independently from 00001 through 99999 for each type. A Feature owns the folder named for its ID. File stems combine the ID and slug, as in `records/features/F-00001/F-00001-offline-install.md`. Decisions and Terms use `records/decisions/` and `records/terms/`. Registration derives a lowercase ASCII slug of up to 40 characters from the title. Supply `--slug` for a preferred spelling. A title without ASCII words defaults to the type name. Editing the title keeps the original path.
+The registrar assigns IDs independently from 00001 through 99999 for each type. A Feature owns the folder named for its ID. File stems combine the ID and slug, as in `docs/features/F-00001/F-00001-offline-install.md`. Decisions and Terms use `docs/decisions/` and `docs/terms/`. Existing `records/` registers retain the same internal structure. Registration derives a lowercase ASCII slug of up to 40 characters from the title. Supply `--slug` for a preferred spelling. A title without ASCII words defaults to the type name. Editing the title keeps the original path.
 
 A formal Markdown link binds the readable label, relative filename and typed target ID. The standard Markdown link title carries the ID. For example, a Feature could include this sentence:
 
@@ -18,7 +18,7 @@ Use repository-relative paths for local supporting files and absolute HTTP(S) UR
 
 ## LF checkouts and existing registers
 
-Commit the `records/.gitattributes` created by `init` with the scaffold. It scopes LF checkout to the scaffold and formal filenames. A repository policy already setting `text eol=lf` on these paths is also sufficient.
+Commit the `docs/.gitattributes` created by `init` with the scaffold. The grouped index is `docs/index.md`. Keep hand-written guides alongside it. It scopes LF checkout to the scaffold and formal filenames. A repository policy already setting `text eol=lf` on these paths is also sufficient.
 
 For a register created before 0.3.2 or directly with `new`, inspect `git ls-files --eol -- records`. If committed files show `i/lf w/crlf`, preserve any local edits first. Merge the following rules into `records/.gitattributes`, reviewing existing rules. Commit only the attributes and inspect a fresh worktree at that commit. Managed files should now show `i/lf w/lf` and `docbokki check` should pass. If the index itself reports CRLF or mixed endings, inspect the committed bytes and receipts before changing any record.
 

@@ -41,26 +41,31 @@ def make_slug(title, kind):
     return re.sub(r"[^a-z0-9]+", "-", ascii_text).strip("-")[:40].rstrip("-") or kind
 
 
-def filename(uid, slug=None):
+LEGACY = Path("records")
+DOCS = Path("docs")
+
+
+def filename(uid, slug=None, register=LEGACY):
     kind = KIND[uid[0]]
-    base = Path("records") / (kind + "s")
+    base = register / (kind + "s")
     folder = base / uid if kind == "feature" else base
     return folder / (f"{uid}-{slug}.md" if slug is not None else f"{uid}.json")
 
 
-def location(record):
-    return filename(record["uid"], record.get("slug"))
+def location(record, register=LEGACY):
+    return filename(record["uid"], record.get("slug"), register)
 
 
 def path_uid(name):
     path = Path(name)
     uid = path.name[:7]
-    if not UID.fullmatch(uid):
+    if not path.parts or Path(path.parts[0]) not in (LEGACY, DOCS) or not UID.fullmatch(uid):
         return None
-    if path == filename(uid):
+    register = Path(path.parts[0])
+    if path == filename(uid, register=register):
         return uid
     slug = path.stem[8:]
-    if len(slug) <= 40 and SLUG.fullmatch(slug) and path == filename(uid, slug):
+    if len(slug) <= 40 and SLUG.fullmatch(slug) and path == filename(uid, slug, register):
         return uid
     return None
 
@@ -204,7 +209,9 @@ def href_for(source, target):
 
 
 def document_href(source_path, target):
-    path = Path(os.path.relpath(location(target), source_path.parent)).as_posix()
+    path = Path(
+        os.path.relpath(location(target, Path(source_path.parts[0])), source_path.parent)
+    ).as_posix()
     return path + ("#definition" if target["type"] == "term" else "")
 
 
@@ -219,13 +226,13 @@ def add_reference(source, target):
     source["links"] = document_ids(source)
 
 
-def validate_references(record, index, check_local_file):
+def validate_references(record, index, check_local_file, register=LEGACY):
     for text in body_fields(record):
         links, plain = references(text)
-        validate_links(record, index, links, plain, check_local_file)
+        validate_links(record, index, links, plain, check_local_file, register)
 
 
-def validate_links(record, index, links, plain, check_local_file):
+def validate_links(record, index, links, plain, check_local_file, register):
     for value in plain:
         for match in BARE_ID.finditer(value):
             require(match.group() == record["uid"], f"link the document mentioned as {match.group()}")
@@ -258,7 +265,7 @@ def validate_links(record, index, links, plain, check_local_file):
             not dest.netloc and dest.path and not dest.path.startswith("/") and not dest.fragment,
             "use a repository-relative file or a bound formal link",
         )
-        path = Path(os.path.normpath(location(record).parent / unquote(dest.path)))
+        path = Path(os.path.normpath(location(record, register).parent / unquote(dest.path)))
         require(
             not path.is_absolute() and ".." not in path.parts and check_local_file(path),
             f"broken local link {link.href}",

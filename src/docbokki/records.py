@@ -11,6 +11,7 @@ from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
 from .documents import (
+    DOCS,
     PREFIX,
     SLUG,
     UID,
@@ -41,9 +42,18 @@ from .identity import (
     validate_branch_links,
 )
 from .locking import locked
-from .project import CONFIG, INDEX, LF_GUIDANCE, initialize, read_scaffold, render_index, validate_scaffold
+from .project import (
+    CONFIG,
+    INDEX,
+    discover,
+    initialize,
+    lf_guidance,
+    read_scaffold,
+    render_index,
+    validate_scaffold,
+)
 from .staged import read_staged
-from .transactions import journal_path, recover, staged_register
+from .transactions import apply_changes, journal_path, recover
 
 # The first state in each mapping is the initial state.
 STATES = {
@@ -70,17 +80,18 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def read_all(root, worktree=None):
+def read_all(root, register):
     index = {}
-    base = root / "records"
-    require(not base.is_symlink(), "records cannot be a symlink")
+    base = root / register
+    require(not base.is_symlink(), f"{register} cannot be a symlink")
     for kind in STATES:
         folder = base / (kind + "s")
         require(not folder.is_symlink(), f"unexpected symlink at {folder.name}")
+        require(not folder.exists() or folder.is_dir(), f"expected directory {folder}")
         if not folder.exists():
             continue
         for entry in sorted(folder.iterdir()):
-            if entry.name.startswith(".docbokki-tmp-"):
+            if entry.name.startswith(".docbokki-tmp-") or (register == DOCS and not UID.match(entry.name)):
                 continue
             require(not entry.is_symlink(), f"unexpected symlink at {entry.name}")
             if kind == "feature":
@@ -105,20 +116,20 @@ def read_all(root, worktree=None):
             require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
             data = path.read_bytes()
             if data.startswith(b"---\r\n"):
-                raise ValueError(f"CRLF in {path.relative_to(root).as_posix()}; {LF_GUIDANCE}")
+                raise ValueError(f"CRLF in {path.relative_to(root).as_posix()}; {lf_guidance(register)}")
             record = decode(data)
             require(
                 record.get("uid") == uid
                 and record.get("type") == kind
                 and isinstance(record.get("slug"), str)
-                and root / location(record) == path,
+                and root / location(record, register) == path,
                 f"{uid}: filename and front matter disagree",
             )
             if record.get("approval") is not None:
                 require(data == encoded(record), f"{uid}: approved file bytes changed")
             index[uid] = record
     for record in index.values():
-        validate(root, record, index, worktree)
+        validate(root, record, index, register)
     return index
 
 
@@ -182,7 +193,7 @@ def validate_legacy_source(root, record, source):
     )
 
 
-def validate(root, record, index, worktree=None, *, staged_file=None):
+def validate(root, record, index, register, *, staged_file=None):
     kind = record["type"]
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
     if kind == "feature":
@@ -207,14 +218,13 @@ def validate(root, record, index, worktree=None, *, staged_file=None):
     )
 
     def local_file(relative):
-        base = root if relative.parts[:1] == ("records",) else (worktree or root)
-        path = (base / relative).resolve()
-        return path.is_relative_to(base) and path.is_file() and not path_uid(str(path.relative_to(base)))
+        path = (root / relative).resolve()
+        return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
 
-    validate_references(record, index, staged_file or local_file)
+    validate_references(record, index, staged_file or local_file, register)
     state = record["state"]
     require(isinstance(state, str) and state in STATES[kind], "invalid state")
-    validate_approval(root, record)
+    validate_approval(root, record, register)
     if kind != "feature":
         return
     prs = record["pull_requests"]
@@ -241,7 +251,7 @@ REVIEWED_STATES = {
 }
 
 
-def validate_approval(root, record):
+def validate_approval(root, record, register):
     kind = record["type"]
     receipt = record["approval"]
     if record["state"] not in REVIEWED_STATES[kind]:
@@ -253,7 +263,7 @@ def validate_approval(root, record):
         and all(isinstance(v, str) and COMMIT.fullmatch(v) for v in receipt.values()),
         "missing version approval",
     )
-    path = location(record)
+    path = location(record, register)
     blob = git(root, "rev-parse", "--verify", f"{receipt['commit']}:{path.as_posix()}")
     require(receipt["blob"] == blob, "approval blob does not match the recorded Git revision")
     candidate = dict(record, state=REVIEW_FROM[kind], approval=None)
@@ -293,19 +303,10 @@ def write_counter(path, counts):
     write_file(path, (json.dumps(counts) + "\n").encode())
 
 
-def save(root, record, creating):
+def record_bytes(record):
     data = encoded(record)
     require(decode(data) == record, "document does not round-trip; check reserved headings and metadata")
-    path = root / location(record)
-    if creating and record["type"] == "feature":
-        folder = path.parent.parent
-        folder.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=folder, prefix=".docbokki-tmp-") as tmp:
-            write_file(Path(tmp) / path.name, data)
-            Path(tmp).rename(path.parent)
-    else:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        write_file(path, data)
+    return data
 
 
 def parse_args():
@@ -362,7 +363,7 @@ def parse_args():
     return cli.parse_args()
 
 
-def change(root, args, record, ours, index):
+def change(root, args, record, ours, index, register):
     kind, state = record["type"], record["state"]
     if args.action == "state":
         require(args.target in STATES[kind][state], f"invalid transition {state} -> {args.target}")
@@ -380,7 +381,7 @@ def change(root, args, record, ours, index):
                 uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
                 f"{uid}: reviewed version must belong to this allocation",
             )
-            path = location(record)
+            path = location(record, register)
             blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
             require(
                 git_blob(root, (root / path).read_bytes()) == blob,
@@ -426,7 +427,7 @@ def change(root, args, record, ours, index):
             entries.append(item)
 
 
-def renumber(root, uid, index, ours, incoming):
+def renumber(root, uid, index, ours, incoming, register):
     require(uid in collisions(ours, incoming), f"{uid} has no independent allocation on both branches")
     record = index[uid]
     kind = record["type"]
@@ -454,42 +455,45 @@ def renumber(root, uid, index, ours, incoming):
         ["git", "-C", root, "grep", "-Ilz", "-F", "-e", uid, "HEAD", "--", "."], capture_output=True
     )
     require(mentions.returncode in (0, 1), "cannot inspect tracked references")
-    canonical = {location(r).as_posix() for r in index.values()}
-    if (root / CONFIG).exists():
-        canonical.add(INDEX.as_posix())  # Its contents were verified against the register.
+    canonical = {location(r, register).as_posix() for r in index.values()}
+    if (root / register / CONFIG).exists():
+        canonical.add((register / INDEX).as_posix())  # Its contents were verified against the register.
     for matched in mentions.stdout.decode(errors="surrogateescape").split("\0"):
         path = matched.removeprefix("HEAD:")
         require(not path or path in canonical, f"{path}: reference to {uid} requires human resolution")
     if kind == "feature":
-        directory = (root / location(record)).parent
+        directory = (root / location(record, register)).parent
         require(
-            list(directory.iterdir()) == [root / location(record)],
+            list(directory.iterdir()) == [root / location(record, register)],
             f"{uid}: additional files require human resolution",
         )
     new = allocate(root, kind, index.keys() | incoming.keys(), write_counter)
     replacement = dict(record, uid=new)
-    with staged_register(root) as stage:
-        for ref in affected:
-            # Substitute only a validated inline-link destination. An identical
-            # example in a code span, or a reference-style link, is ambiguous.
-            before = f'({href_for(ref, record)} "{uid}")'
-            after = f'({href_for(ref, replacement)} "{new}")'
-            count = sum(link.target == uid for link in references(ref["text"])[0])
-            require(
-                count and ref["text"].count(before) == count,
-                f"{ref['uid']}: ambiguous link syntax requires human resolution",
-            )
-            ref["text"] = ref["text"].replace(before, after)
-            ref["links"] = document_ids(ref)
-            save(stage, ref, creating=False)
-        old = stage / location(record)
-        old.unlink()
-        if kind == "feature":
-            old.parent.rmdir()
-        save(stage, replacement, creating=True)
-        repaired = read_all(stage, root)
-        if (stage / CONFIG).exists():
-            write_file(stage / INDEX, render_index(repaired))
+    changes = {}
+    for ref in affected:
+        before = f'({href_for(ref, record)} "{uid}")'
+        after = f'({href_for(ref, replacement)} "{new}")'
+        count = sum(link.target == uid for link in references(ref["text"])[0])
+        require(
+            count and ref["text"].count(before) == count,
+            f"{ref['uid']}: ambiguous link syntax requires human resolution",
+        )
+        path = location(ref, register)
+        original = (root / path).read_bytes()
+        ref["text"] = ref["text"].replace(before, after)
+        ref["links"] = document_ids(ref)
+        changes[path] = (original, record_bytes(ref))
+    old = location(record, register)
+    changes[old] = ((root / old).read_bytes(), None)
+    changes[location(replacement, register)] = (None, record_bytes(replacement))
+    del index[uid]
+    index[new] = replacement
+    for ref in index.values():
+        validate(root, ref, index, register)
+    if (root / register / CONFIG).exists():
+        path = register / INDEX
+        changes[path] = ((root / path).read_bytes(), render_index(index, register))
+    apply_changes(root, changes)
     print(f"{uid} -> {new}")
 
 
@@ -510,37 +514,49 @@ def main():
             )
         else:
             recover(root)
+        tree = git(root, "write-tree") if staged else None
+        register = discover(root, tree=tree)
         parents = checked_parents(root)
-        index = read_staged(root, validate) if staged else read_all(root)
+        index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
         scaffold = {}
         if not staged and not (args.action == "list" and args.markdown):
-            scaffold = read_scaffold(root)
-            validate_scaffold(scaffold, index)
+            scaffold = read_scaffold(root, register)
+            validate_scaffold(scaffold, index, register)
         for parent in parents:
             for uid, entry in parent.items():
+                if uid in index:
+                    require(entry.register == register, f"{uid}: register root changed")
                 preserve_approval(root, uid, entry, index.get(uid))
         ours = parents[0]
         if args.action in ("check-merge", "renumber-draft"):
             require(
-                not git(root, "status", "--porcelain", "--untracked-files=all", "--", "records"),
+                not git(root, "status", "--porcelain", "--untracked-files=all", "--", register),
                 "commit register changes on the owning branch before a merge check or repair",
             )
             other = args.incoming if args.action == "check-merge" else args.against
             tip = revision(root, other)
+            other_root = discover(root, tree=tip, incoming=True)
+            local_root = (
+                discover(root, tree=revision(root, "HEAD"), incoming=True) if ours or scaffold else None
+            )
+            require(
+                not other_root or not local_root or other_root == local_root,
+                "incompatible register roots: docs/ and records/",
+            )
             incoming = history(root, tip)
             validate_branch_links(root, incoming, tip)
             if args.action == "check-merge":
                 compatible(root, ours, incoming)
                 print("OK: compatible ID allocations")
             else:
-                renumber(root, args.uid, index, ours, incoming)
+                renumber(root, args.uid, index, ours, incoming, register)
             return
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
         if args.action == "list":
             if args.markdown:
-                sys.stdout.buffer.write(render_index(index))
+                sys.stdout.buffer.write(render_index(index, register))
                 return
             for uid, record in sorted(index.items()):
                 print(uid, record["state"], record["title"], sep="\t")
@@ -569,19 +585,21 @@ def main():
                 if args.json:
                     print(json.dumps(record, indent=2, ensure_ascii=False))
                 else:
-                    sys.stdout.buffer.write((root / location(record)).read_bytes())
+                    sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
-            change(root, args, record, ours, index)
+            change(root, args, record, ours, index, register)
         record["links"] = document_ids(record)
-        validate(root, record, index)
+        validate(root, record, index, register)
         creating = args.action == "new"
         index[record["uid"]] = record
-        if CONFIG in scaffold and scaffold[INDEX] != (updated := render_index(index)):
-            with staged_register(root) as stage:
-                save(stage, record, creating)
-                write_file(stage / INDEX, updated)
-        else:
-            save(root, record, creating)
+        path = location(record, register)
+        changes = {path: (None if creating else (root / path).read_bytes(), record_bytes(record))}
+        index_path = register / INDEX
+        if register / CONFIG in scaffold and scaffold[index_path] != (
+            updated := render_index(index, register)
+        ):
+            changes[index_path] = (scaffold[index_path], updated)
+        apply_changes(root, changes)
         print(record["uid"])
 
 
