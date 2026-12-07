@@ -310,7 +310,17 @@ def test_mixed_docs(tmp, tool):
         ]
 
     before = unmanaged()
+    from docbokki.project import LF_RULES
+
+    attrs = docs / ".gitattributes"
+    custom_rules = b"*.bin -text\n"
+    attrs.write_bytes(custom_rules)
+    run(repo, *tool, "init", error="conflict at docs/.gitattributes")
+    assert not (docs / "docbokki.toml").exists() and attrs.read_bytes() == custom_rules
+    attrs.write_bytes(custom_rules + LF_RULES)
+    attr_stat = attrs.stat()
     run(repo, *tool, "init")
+    assert attrs.read_bytes() == custom_rules + LF_RULES and attrs.stat().st_ino == attr_stat.st_ino
     run(repo, *tool, "new", "decision", "--title", "Use Git", "--text", "Keep provenance.")
     run(
         repo,
@@ -366,6 +376,76 @@ def test_mixed_docs(tmp, tool):
     )
 
 
+def test_init_recovery(tmp, tool):
+    from unittest.mock import patch
+
+    from docbokki.documents import DOCS
+    from docbokki.project import scaffold_contents
+    from docbokki.transactions import apply_changes, journal_path
+
+    repo = tmp / "interrupted"
+    run(tmp, "git", "init", "-qb", "main", repo)
+    folder = repo / "docs"
+    folder.mkdir()
+    guide = folder / "README.md"
+    guide.write_text("Manual content")
+    files = scaffold_contents(DOCS, {})
+    with patch("docbokki.transactions.recover", side_effect=InterruptedError):
+        try:
+            apply_changes(repo, {p: (None, data) for p, data in files.items()})
+        except InterruptedError:
+            pass
+    # Simulate a process exit after the first destination was installed.
+    (folder / "docbokki.toml").write_bytes(files[DOCS / "docbokki.toml"])
+    (folder / "index.md").write_text("A concurrent, unrelated edit")
+    guide.write_text("Updated during interruption")
+    run(repo, *tool, "init", "--dry-run", error="pending transaction")
+    run(repo, *tool, "init", error="changed during pending transaction")
+    assert (folder / "index.md").read_text() == "A concurrent, unrelated edit"
+    (folder / "index.md").unlink()
+    assert run(repo, *tool, "init") == "Already initialized."
+    assert not journal_path(repo).exists() and guide.read_text() == "Updated during interruption"
+    assert run(repo, *tool, "check") == "OK: 0 records"
+    print("PASS interrupted per-file publication recovers and refuses a conflicting external write")
+
+
+def test_docs_commit_hook(tmp, tool):
+    repo = tmp / "docs-hook"
+    run(tmp, "git", "clone", "--quiet", "--no-local", PROJECT, repo)
+    source = run(repo, "git", "rev-parse", "HEAD")
+    run(repo, "git", "switch", "--orphan", "docs-hook")
+    run(
+        repo,
+        "git",
+        "checkout",
+        source,
+        "--",
+        ".githooks",
+        "scripts",
+        "src",
+        ".gitignore",
+        "ruff.toml",
+        "uv.lock",
+        "pyproject.toml",
+        ".python-version",
+        "LICENSE",
+    )
+    run(repo, "scripts/install-hooks")
+    run(repo, *tool, "init")
+    run(repo, *tool, "new", "feature", "--title", "Docs hook", "--text", "Check the staged index.")
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Initialize docs register")
+    index = repo / "docs/index.md"
+    good = index.read_bytes()
+    index.write_text("Stale index")
+    run(repo, "git", "add", index)
+    index.write_bytes(good)
+    run(repo, "git", "commit", "-qm", "Reject stale staged docs", error="docs/index.md")
+    run(repo, "git", "add", index)
+    assert run(repo, *tool, "check", "--staged") == "OK: 1 records"
+    print("PASS tracked commit hook accepts a docs register and rejects a stale staged index")
+
+
 def test_distribution(tmp, repo):
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
     assert version == "docbokki 0.3.3rc2"
@@ -389,6 +469,8 @@ def test_distribution(tmp, repo):
         run(tmp, *tool, removed, error="invalid choice")
     test_init(tmp, tool)
     test_init_conflicts(tmp, tool)
+    test_init_recovery(tmp, tool)
+    test_docs_commit_hook(tmp, tool)
     test_mixed_docs(tmp, tool)
     test_wheel_worktrees(tmp, tool)
     test_lf_checkout(tmp, tool)
