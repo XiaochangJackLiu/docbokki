@@ -3,9 +3,10 @@ schema: 3
 uid: F-00008
 type: feature
 slug: docs-register
-state: planned
+state: active
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/3
 evidence: []
 ---
 
