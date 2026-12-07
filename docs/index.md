@@ -17,7 +17,7 @@
 - [F-00006 Build the CLI at the repository root](features/F-00006/F-00006-cli-layout.md "F-00006") — delivered
 - [F-00007 Document the contributor workflow](features/F-00007/F-00007-contributor-workflow.md "F-00007") — delivered
 - [F-00008 Initialize project documents under docs](features/F-00008/F-00008-docs-register.md "F-00008") — delivered
-- [F-00009 Document the architecture and relocate the repository register](features/F-00009/F-00009-self-host-docs.md "F-00009") — planned
+- [F-00009 Document the architecture and relocate the repository register](features/F-00009/F-00009-self-host-docs.md "F-00009") — delivered
 
 ## Decisions
 

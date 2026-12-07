@@ -3,10 +3,18 @@ schema: 3
 uid: F-00009
 type: feature
 slug: self-host-docs
-state: planned
+state: delivered
 approval: null
-pull_requests: []
-evidence: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/4
+evidence:
+- stage: delivery
+  commit: 3ab4cd391d4546a1870c6181775e657c283307ce9145ebcc31277b149fbb8a78
+  path: docs/architecture/A-00002-runtime.md
+- stage: acceptance
+  commit: 3ab4cd391d4546a1870c6181775e657c283307ce9145ebcc31277b149fbb8a78
+  path: tests/run.sh
+  command: sh tests/run.sh
 ---
 
 # Document the architecture and relocate the repository register
@@ -40,3 +48,15 @@ docs/design/DS-00001-register-relocation.md
 4. Register the runtime Architecture through the CLI. From a clean full clone, install the package and verify the CLI can show and check the records, validate staged content and regenerate the same index. Follow the architecture entry and inter-document links. Exercise separate and shared Design records in a fixture; creation of a standalone Design for this repository depends on its scope.
 
 This revision defines the plan. Changes to registrar behavior, relocation and the architecture content are separately reviewable.
+
+- [Runtime architecture](../../architecture/A-00002-runtime.md "A-00002")
+
+## Verification notes
+
+### Delivery 1
+
+The CLI registered the runtime architecture and generated its index entry. The preceding relocation preserved the Git file mode and blob of all eleven existing records.
+
+### Acceptance 2
+
+A full Linux x86-64 clone running CPython 3.13.18 passed all 29 reported test groups, including installed-wheel, real commit hook, allocation, reciprocal Design links, version review and relocation checks. All four prior receipts, twenty historical evidence entries and three migration sources resolved. Native Windows was not rerun for this candidate.
