@@ -1,0 +1,9 @@
+{
+  "schema": 2,
+  "uid": "T-00001",
+  "type": "term",
+  "title": "Acceptance evidence",
+  "text": "An observed verification result for a feature. It identifies the exact Git commit, the file used for verification, the command run and its reported outcome.",
+  "state": "draft",
+  "approval": null
+}

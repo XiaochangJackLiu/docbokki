@@ -1,0 +1,23 @@
+[project]
+name = "docbokki"
+version = "0.2.0"
+description = "Script-managed feature, decision and terminology records for Git repositories"
+requires-python = "==3.13.18"
+dependencies = [
+    "markdown-it-py==4.3.0",
+    "pyyaml==6.0.4",
+]
+
+[project.scripts]
+docbokki = "docbokki.records:entry_point"
+
+[build-system]
+requires = ["uv_build==0.13.13"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "scripts"
+
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true

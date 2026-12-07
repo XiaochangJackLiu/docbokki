@@ -1,0 +1,9 @@
+{
+  "schema": 2,
+  "uid": "D-00001",
+  "type": "decision",
+  "title": "Keep formal records in Git",
+  "text": "Store canonical JSON in the worktree. Allocate a short, per-type ID and derive its path from its type and UID so a title change preserves links. Git commits preserve revisions, and the skill validates transitions and evidence before writing.",
+  "state": "proposed",
+  "approval": null
+}

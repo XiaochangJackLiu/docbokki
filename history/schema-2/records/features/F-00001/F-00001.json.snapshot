@@ -1,0 +1,36 @@
+{
+  "schema": 2,
+  "uid": "F-00001",
+  "type": "feature",
+  "title": "Self-host the docbokki register",
+  "text": "Maintain this repository’s own feature, decision and terminology records through the bundled skill. Accept when the smoke suite demonstrates registration, stable identity, typed links, delivery and acceptance in Git and can read this feature.",
+  "state": "delivered",
+  "links": [
+    "D-00001",
+    "T-00001"
+  ],
+  "pull_requests": [],
+  "evidence": [
+    {
+      "stage": "delivery",
+      "commit": "756ea5496e7ee38842e25843ca94bc11d4df0700",
+      "path": ".agents/skills/docbokki/identity.py",
+      "note": "Per-type short IDs, common-directory allocation, merge lineage checks and guarded draft repair delivered with the self-hosted register."
+    },
+    {
+      "stage": "acceptance",
+      "commit": "756ea5496e7ee38842e25843ca94bc11d4df0700",
+      "path": "tests/smoke.sh",
+      "note": "Exit 0 in a fresh full local clone. Six groups passed, including reviewed blob binding, stale candidates and protected IDs.",
+      "command": "sh tests/smoke.sh"
+    },
+    {
+      "stage": "acceptance",
+      "commit": "756ea5496e7ee38842e25843ca94bc11d4df0700",
+      "path": "tests/ids.sh",
+      "note": "Exit 0 in the same fresh clone. Six groups passed: linked worktree allocation, independent equal-blob collisions, repair restrictions, correctly merged draft links, feature paths, and historical approval isolation.",
+      "command": "sh tests/ids.sh"
+    }
+  ],
+  "approval": null
+}

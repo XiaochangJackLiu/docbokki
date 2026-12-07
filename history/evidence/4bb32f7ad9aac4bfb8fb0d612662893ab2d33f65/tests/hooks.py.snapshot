@@ -1,0 +1,112 @@
+"""Exercise real commits in a local clone and the independently installed CLI."""
+
+import os
+import subprocess
+import tempfile
+import zipfile
+from pathlib import Path
+
+PROJECT = Path(__file__).resolve().parents[1]
+ENV = dict(
+    os.environ,
+    GIT_AUTHOR_NAME="Fixture",
+    GIT_COMMITTER_NAME="Fixture",
+    GIT_AUTHOR_EMAIL="test@example.invalid",
+    GIT_COMMITTER_EMAIL="test@example.invalid",
+)
+
+
+def run(repo, *args, error=None):
+    result = subprocess.run(args, cwd=repo, env=ENV, capture_output=True, text=True)
+    output = result.stdout + result.stderr
+    if error is None:
+        assert result.returncode == 0, (args, output)
+    else:
+        assert result.returncode != 0 and error in output, (args, output)
+    return result.stdout.strip()
+
+
+def test_commits(repo):
+    run(repo, "scripts/install-hooks")
+    assert run(repo, "git", "config", "--local", "core.hooksPath") == ".githooks"
+    before = run(repo, "git", "rev-parse", "HEAD")
+    probe = repo / "probe.py"
+    probe.write_text("value=1\n")
+    run(repo, "git", "add", "probe.py")
+    staged = run(repo, "git", "rev-parse", ":probe.py")
+    probe.write_text("value = 1\n")
+    run(repo, "git", "commit", "-qm", "Bad staged format", error="failed ruff format")
+    assert run(repo, "git", "rev-parse", ":probe.py") == staged and probe.read_text() == "value = 1\n"
+
+    probe.write_text("print(undefined_name)\n")
+    run(repo, "git", "add", "probe.py")
+    run(repo, "git", "commit", "-qm", "Bad staged lint", error="F821")
+    probe.write_text("value = 1\n")
+    run(repo, "git", "add", "probe.py")
+
+    feature = next((repo / "records/features/F-00001").glob("*.md"))
+    good = feature.read_bytes()
+    bad = good.replace(b"acceptance-evidence.md#definition", b"missing.md#definition")
+    assert bad != good
+    feature.write_bytes(bad)
+    run(repo, "git", "add", feature)
+    feature.write_bytes(good)
+    run(repo, "git", "commit", "-qm", "Dangling staged link", error="wrong path or fragment")
+    assert feature.read_bytes() == good and run(repo, "git", "rev-parse", "HEAD") == before
+    run(repo, "git", "add", feature)
+
+    marker = repo / "merge.txt"
+    marker.write_text("<<<<<<< unresolved\n")
+    run(repo, "git", "add", marker)
+    run(repo, "git", "commit", "-qm", "Conflict marker", error="conflict marker")
+    run(repo, "git", "rm", "-q", "-f", marker)
+    approved = next((repo / "records/features/F-00002").glob("*.md"))
+    original = approved.read_bytes()
+    tampered = original.replace(b"An author can open", b"A reader can open")
+    assert tampered != original
+    approved.write_bytes(tampered)
+    run(repo, "git", "add", approved)
+    run(repo, "git", "commit", "-qm", "Tampered receipt", error="docbokki:")
+    approved.write_bytes(original)
+    run(repo, "git", "add", approved)
+
+    feature.write_bytes(bad)
+    (repo / "unrelated.py").write_text("invalid python syntax!\n")
+    probe.write_text("value=broken\n")
+    run(repo, "git", "commit", "-qm", "Valid staged content")
+    assert run(repo, "git", "show", "HEAD:probe.py") == "value = 1"
+    assert feature.read_bytes() == bad and probe.read_text() == "value=broken\n"
+    print("PASS real Git hook rejects staged format, lint, broken links, markers and approval tampering")
+    print("PASS valid commit succeeds with unrelated and unstaged errors; index and worktree preserved")
+
+
+def test_distribution(tmp, repo):
+    package = ".agents/skills/docbokki"
+    version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
+    assert version == run(repo, f"{package}/scripts/run", "--version") == "docbokki 0.2.0"
+    run(repo, "uv", "build", "--out-dir", tmp / "dist", package)
+    (wheel,) = (tmp / "dist").glob("*.whl")
+    with zipfile.ZipFile(wheel) as archive:
+        assert "docbokki/records.py" in archive.namelist()
+        assert not any(name.startswith((".agents/", "tests/", "records/")) for name in archive.namelist())
+    empty = tmp / "wheel-consumer"
+    run(tmp, "git", "init", "-qb", "main", empty)
+    tool = ["uvx", "--python", "3.13.18", "--from", wheel, "docbokki"]
+    assert run(empty, *tool, "--version") == version
+    assert (
+        run(empty, *tool, "new", "term", "--title", "Wheel install", "--text", "An isolated tool.")
+        == "T-00001"
+    )
+    assert run(empty, *tool, "check") == "OK: 1 records"
+    assert "# Wheel install" in run(empty, *tool, "show", "T-00001")
+    print("PASS locked checkout, standalone skill and uvx-installed local wheel use the same CLI version")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as scratch:
+        tmp = Path(scratch)
+        ENV.update(UV_TOOL_DIR=str(tmp / "uv-tools"), UV_TOOL_BIN_DIR=str(tmp / "uv-bin"))
+        repo = tmp / "clean"
+        run(tmp, "git", "clone", "-q", "--no-local", PROJECT, repo)
+        test_distribution(tmp, repo)
+        test_commits(repo)
