@@ -3,9 +3,10 @@ schema: 3
 uid: F-00006
 type: feature
 slug: cli-layout
-state: planned
+state: active
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/1
 evidence: []
 ---
 
