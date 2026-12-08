@@ -34,7 +34,7 @@ def example(tmp):
     arch = Path("docs/architecture") / f"{a}-runtime.md"
     index = (repo / "docs/index.md").read_text()
     assert (repo / path).is_file() and (repo / arch).is_file()
-    assert f'({path.relative_to("docs")} "{ds}")' in index and "## Architecture" in index
+    assert f'({path.relative_to("docs").as_posix()} "{ds}")' in index and "## Architecture" in index
     assert "## Designs" in index and "## Decisions" in index
     assert {f, g} <= set(json.loads(run(repo, "docbokki", "show", ds, "--json"))["links"])
     run(repo, "docbokki", "edit", a, "--text", "See DS-00001.", error="link the document")
@@ -68,7 +68,7 @@ def example(tmp):
     new_head = commit(repo, "Revised architecture")
     run(repo, "docbokki", "state", a, "active", "--reviewed", new_head)
     commit(repo, "Review second revision")
-    assert head in run(repo, "git", "show", f"{receipt}:{arch}")
+    assert head in run(repo, "git", "show", f"{receipt}:{arch.as_posix()}")
     assert new_head in run(repo, "docbokki", "show", a)
     second_review = run(repo, "git", "rev-parse", "HEAD")
     run(repo, "docbokki", "check-merge", receipt)

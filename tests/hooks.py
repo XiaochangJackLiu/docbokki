@@ -122,6 +122,7 @@ def test_init(tmp, tool):
     assert run(empty, *tool, "init", "--dry-run").splitlines() == [f"Would create {p}" for p in paths]
     assert snapshot(empty) == before
     assert run(empty, *tool, "init").splitlines() == [f"Created {p}" for p in paths]
+    run(empty / "docs", *tool, "init", "--dry-run", error="worktree root")
     after = snapshot(empty)
     assert set(after) - set(before) == {"docs", *paths}
     assert all(after[p] == value for p, value in before.items())
@@ -154,7 +155,7 @@ def test_init(tmp, tool):
     idx.write_text("stale index")
     run(empty, "git", "add", "docs")
     idx.write_bytes(correct)
-    run(empty, *tool, "check", "--staged", error="docs/index.md")
+    run(empty, *tool, "check", "--staged", error=f"conflict at {idx.relative_to(empty)}")
     run(empty, "git", "add", idx)
     assert run(empty, *tool, "check", "--staged") == "OK: 2 records"
     print(
