@@ -47,6 +47,7 @@ jobs:
       - name: Install managed Python from .python-version
         run: uv python install
       - name: Install locked dependencies
+        id: sync
         run: uv sync --locked --managed-python
       - name: Build and exercise the native wheel
         run: uv run --locked --managed-python python tests/native_ci.py ${{ matrix.platform }}
@@ -54,12 +55,15 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: sh tests/run.sh
-      - name: Native Windows register, history and review regressions
-        if: runner.os == 'Windows'
+      - name: Windows architecture, design and branch allocations
+        if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
         shell: pwsh
-        run: |
-          uv run --locked python tests/architecture.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked python tests/register_move.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          uv run --locked python tests/relocation.py
+        run: uv run --locked python tests/architecture.py
+      - name: Windows register relocation and historical approvals
+        if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
+        shell: pwsh
+        run: uv run --locked python tests/register_move.py
+      - name: Windows archived evidence objects
+        if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
+        shell: pwsh
+        run: uv run --locked python tests/relocation.py

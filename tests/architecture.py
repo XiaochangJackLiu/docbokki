@@ -68,7 +68,7 @@ def example(tmp):
     new_head = commit(repo, "Revised architecture")
     run(repo, "docbokki", "state", a, "active", "--reviewed", new_head)
     commit(repo, "Review second revision")
-    assert head in run(repo, "git", "show", f"{receipt}:{arch}")
+    assert head in run(repo, "git", "show", f"{receipt}:{arch.as_posix()}")
     assert new_head in run(repo, "docbokki", "show", a)
     second_review = run(repo, "git", "rev-parse", "HEAD")
     run(repo, "docbokki", "check-merge", receipt)
