@@ -36,7 +36,10 @@ def test(tmp):
     other = repo / "docs/ordinary.md"
     other.parent.mkdir()
     other.write_bytes(b"Independent user documentation.\n")
-    run(repo, "git", "add", "docs")
+    # The fixture compares the raw bytes of this unmanaged file across native Git checkouts.
+    with (repo / ".gitattributes").open("ab") as attributes:
+        attributes.write(b"docs/ordinary.md -text\n")
+    run(repo, "git", "add", "docs", ".gitattributes")
     run(repo, "git", "commit", "-qm", "Keep an ordinary guide")
     saved = other.read_bytes()
     # Move just managed files into existing docs without touching the unrelated guide.

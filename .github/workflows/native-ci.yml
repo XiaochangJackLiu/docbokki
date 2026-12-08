@@ -1,0 +1,65 @@
+name: Native regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/native-ci.yml
+      - tests/native_ci.py
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    name: Native / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            uv_sha256: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          - os: windows-2025
+            platform: win32
+            uv_sha256: b656d0fee47bfac6d2656743c74131b248aaadcfa7359fa0b0c05b07d8ed576a
+          - os: macos-15
+            platform: darwin
+            uv_sha256: 9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.13'
+          checksum: ${{ matrix.uv_sha256 }}
+          enable-cache: false
+      - name: Install managed Python from .python-version
+        run: uv python install
+      - name: Install locked dependencies
+        run: uv sync --locked --managed-python
+      - name: Build and exercise the native wheel
+        run: uv run --locked --managed-python python tests/native_ci.py ${{ matrix.platform }}
+      - name: POSIX regression suite and real commit hooks
+        if: runner.os != 'Windows'
+        shell: bash
+        run: sh tests/run.sh
+      - name: Native Windows register, history and review regressions
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          uv run --locked python tests/architecture.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked python tests/register_move.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked python tests/relocation.py
