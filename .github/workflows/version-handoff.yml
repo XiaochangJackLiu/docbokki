@@ -1,0 +1,60 @@
+name: Check merged package version
+run-name: >-
+  ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      format('CD via CI {0}', github.event.workflow_run.id) || 'Ignored native run' }}
+on:
+  workflow_run:
+    workflows: [Native regression]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+concurrency:
+  group: docbokki-version-handoff-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  qualify:
+    if: >-
+      github.repository == 'XiaochangJackLiu/docbokki' && github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.path == '.github/workflows/native-ci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-24.04
+    permissions: {actions: read, contents: read, pull-requests: read}
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ github.event.workflow_run.head_sha }}
+          NATIVE_RUN: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/version_gate.py qualify
+
+  dispatch:
+    needs: qualify
+    if: needs.qualify.outputs.version != '' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    permissions: {contents: read, actions: write}
+    steps:
+      - name: Start the existing publisher once for this source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE: ${{ github.event.workflow_run.head_sha }}
+          NATIVE_RUN: ${{ github.event.workflow_run.id }}
+          VERSION: ${{ needs.qualify.outputs.version }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')" = "$SOURCE"
+          gh workflow run publish.yml --ref main -f operation=promote \
+            -f version="$VERSION" -f source="$SOURCE" -f native_run="$NATIVE_RUN"

@@ -43,4 +43,4 @@ After review and passing checks, merge with a method that preserves the original
 
 ## Releases
 
-For releases after 0.3.3, use the [reviewed release runbook](docs/features/F-00013/release-runbook.md). It covers the preview, the two deployment approvals and recovery if part of a release has already succeeded.
+For releases after 0.3.3, use the [reviewed release runbook](docs/features/F-00013/release-runbook.md). It explains which version-changing merges enter CD after native CI, the two deployment approvals and fixed-commit recovery.

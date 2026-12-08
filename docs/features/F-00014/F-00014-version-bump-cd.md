@@ -3,9 +3,10 @@ schema: 3
 uid: F-00014
 type: feature
 slug: version-bump-cd
-state: planned
+state: active
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/9
 evidence: []
 ---
 
