@@ -54,6 +54,13 @@ def guard(source):
     )
     main = github("git/ref/heads/main")["object"]
     require(main["type"] == "commit" and main["sha"] == source, "main moved; review a fresh dispatch")
+    run_id = native_ci(source)["id"]
+    if os.environ.get("NATIVE_RUN"):
+        require(str(run_id) == os.environ["NATIVE_RUN"], "native CI identity changed")
+    return run_id
+
+
+def native_ci(source):
     runs = github(
         "actions/workflows/native-ci.yml/runs?branch=main&event=push&per_page=100&head_sha=" + source
     )
@@ -70,7 +77,7 @@ def guard(source):
         and {j["name"] for j in jobs["jobs"] if j["conclusion"] == "success"} == EXPECTED_JOBS,
         "three successful native jobs required",
     )
-    return run["id"]
+    return run
 
 
 def protection(index):
