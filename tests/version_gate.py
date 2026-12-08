@@ -185,6 +185,12 @@ class Handoff(unittest.TestCase):
         self.phase()
         self.assertFalse(Path("output").exists())
 
+    def test_duplicate_publisher_does_not_build(self):
+        os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+        self.publishers.append(dict(id=29, display_title="promote docbokki 0.3.4"))
+        with self.assertRaisesRegex(ValueError, "duplicate automatic promotion"):
+            self.phase("receive")
+
     def test_publisher_revalidates_and_pins_manual_recovery(self):
         os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
         self.phase("receive")

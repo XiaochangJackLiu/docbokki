@@ -100,19 +100,19 @@ def previously_requested(source, version, run_id):
         for r in workflow_runs("version-handoff.yml", source, "workflow_run")
     ):
         return True
-    return any(
-        r["display_title"] in {f"promote docbokki {version}", f"recover docbokki {version}"}
+    return bool(promotion_attempts(source, version))
+
+
+def promotion_attempts(source, version):
+    return [
+        r
         for r in workflow_runs("publish.yml", source, "workflow_dispatch")
-    )
+        if r["display_title"] in {f"promote docbokki {version}", f"recover docbokki {version}"}
+    ]
 
 
 def verify_recovery(source, version, native_id, current_id):
-    attempts = [
-        r
-        for r in workflow_runs("publish.yml", source, "workflow_dispatch")
-        if r["id"] != current_id
-        and r["display_title"] in {f"promote docbokki {version}", f"recover docbokki {version}"}
-    ]
+    attempts = [r for r in promotion_attempts(source, version) if r["id"] != current_id]
     if attempts:
         require(
             all(
@@ -147,6 +147,13 @@ def main():
             or (operation == "promote" and os.environ["GITHUB_ACTOR"] == "github-actions[bot]"),
             "manual promotion must use fixed-source recovery",
         )
+        if operation == "promote":
+            require(
+                not any(
+                    r["id"] < int(os.environ["GITHUB_RUN_ID"]) for r in promotion_attempts(source, version)
+                ),
+                "duplicate automatic promotion; inspect the earlier attempt",
+            )
         if operation == "recover":
             verify_recovery(source, version, os.environ["NATIVE_RUN"], int(os.environ["GITHUB_RUN_ID"]))
         return
