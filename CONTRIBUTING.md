@@ -40,3 +40,7 @@ Fetch the current target and run `docbokki check-merge origin/main` from the cle
 If the check reports a collision, stop the merge. On the clean branch that owns the unmerged initial-state draft, run `docbokki renumber-draft ID --against origin/main`. Inspect the changed paths and links, commit the repair, update the branch and PR references to the replacement ID, then rerun both checks. Preserve prior commit history. If a record was approved, a dependent is closed, or a reference is ambiguous, ask the owners to resolve the specific conflict before integration. [Record and collision rules](.agents/skills/docbokki/references/records.md#independent-branches)
 
 After review and passing checks, merge with a method that preserves the original allocation, evidence and reviewed commits in the ancestry of `main`. A merge commit does this. Verify `docbokki check` against the merged result.
+
+## Releases
+
+For releases after 0.3.3, use the [reviewed release runbook](docs/features/F-00013/release-runbook.md). It covers the preview, the two deployment approvals and recovery if part of a release has already succeeded.

@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import tempfile
+import tomllib
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from email.parser import BytesParser
@@ -451,7 +452,8 @@ def test_docs_commit_hook(tmp, tool):
 
 def test_distribution(tmp, repo):
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
-    assert version == "docbokki 0.3.3"
+    expected = tomllib.loads((repo / "pyproject.toml").read_text())["project"]["version"]
+    assert version == f"docbokki {expected}"
     run(repo, "uv", "build", "--out-dir", tmp / "dist")
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:

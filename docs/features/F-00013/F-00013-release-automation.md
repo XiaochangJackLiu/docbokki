@@ -3,7 +3,7 @@ schema: 3
 uid: F-00013
 type: feature
 slug: release-automation
-state: planned
+state: active
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/8
