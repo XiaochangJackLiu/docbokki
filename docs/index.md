@@ -21,6 +21,7 @@
 - [F-00010 Test main on three native operating systems](features/F-00010/F-00010-native-ci.md "F-00010") — delivered
 - [F-00011 Prepare the first PyPI distribution](features/F-00011/F-00011-first-pypi-release.md "F-00011") — delivered
 - [F-00013 Automate a reviewed package release](features/F-00013/F-00013-release-automation.md "F-00013") — delivered
+- [F-00014 Start CD after a version bump merges](features/F-00014/F-00014-version-bump-cd.md "F-00014") — planned
 
 ## Decisions
 
