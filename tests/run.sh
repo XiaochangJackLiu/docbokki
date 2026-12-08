@@ -14,3 +14,4 @@ uv run --managed-python --locked python tests/hooks.py
 uv run --managed-python --locked python tests/relocation.py
 uv run --managed-python --locked python tests/architecture.py
 uv run --managed-python --locked python tests/register_move.py
+uv run --managed-python --locked python tests/release_flow.py
