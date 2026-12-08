@@ -573,7 +573,7 @@ def main():
     args = parse_args()
     if getattr(args, "body_file", None):
         args.text = args.body_file.read_text(encoding="utf-8").removesuffix("\n")
-    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel"))
+    root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
     with locked(root):
         if args.action == "init":
             if journal_path(root).exists():

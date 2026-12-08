@@ -309,7 +309,7 @@ def verify_relocation(root, before, after=None):
 
 
 def initialize(root, dry_run, read_all):
-    require(root == Path.cwd(), "run init at the Git worktree root")
+    require(root.samefile(Path.cwd()), "run init at the Git worktree root")
     register = discover(root, initializing=True)
     directory = root / register
     require(not directory.is_symlink(), f"conflict at {register}: unexpected symlink")
