@@ -450,7 +450,7 @@ def test_docs_commit_hook(tmp, tool):
 
 def test_distribution(tmp, repo):
     version = run(repo, "uv", "run", "--locked", "docbokki", "--version")
-    assert version == "docbokki 0.3.3rc3"
+    assert version == "docbokki 0.3.3"
     run(repo, "uv", "build", "--out-dir", tmp / "dist")
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:

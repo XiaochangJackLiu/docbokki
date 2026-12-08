@@ -28,7 +28,7 @@ uv tool install --python 3.13 .
 docbokki --version
 ```
 
-If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3rc3-py3-none-any.whl` with its actual path.
+If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3-py3-none-any.whl` with its actual path.
 
 For agents, copy [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, keeping the basename `docbokki`. It contains the [instructions](.agents/skills/docbokki/SKILL.md) and workflow reference. Make the installed `docbokki` command available on the agent’s PATH. From the target Git worktree root, run:
 
@@ -71,7 +71,7 @@ uv run --locked docbokki check
 uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 uv build
-uvx --from ./dist/docbokki-0.3.3rc3-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
 ```
 
 The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. A local wheel can be installed before any package index release.

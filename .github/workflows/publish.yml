@@ -1,0 +1,93 @@
+name: Publish reviewed distributions
+
+on:
+  workflow_dispatch:
+    inputs:
+      index:
+        description: Package index
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+        required: true
+      wheel_sha256:
+        description: Reviewed wheel SHA-256
+        type: string
+        required: true
+      sdist_sha256:
+        description: Reviewed source distribution SHA-256
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: docbokki-index-publication
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'XiaochangJackLiu/docbokki' && github.ref == 'refs/heads/main' && (inputs.index == 'testpypi' || inputs.index == 'pypi')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require successful main push CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/native-ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA" |
+            jq -e '.workflow_runs | max_by(.id) | .head_sha == env.GITHUB_SHA and .conclusion == "success"'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.13'
+          checksum: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          enable-cache: false
+      - run: uv python install
+      - name: Build and verify the reviewed files
+        env:
+          WHEEL_SHA: ${{ inputs.wheel_sha256 }}
+          SDIST_SHA: ${{ inputs.sdist_sha256 }}
+          INDEX: ${{ inputs.index }}
+        run: |
+          uv build --no-create-gitignore
+          extra=()
+          if [[ "$INDEX" == pypi ]]; then extra+=(--testpypi); fi
+          uv run --locked python scripts/check_release.py dist --wheel-sha256 "$WHEEL_SHA" --sdist-sha256 "$SDIST_SHA" "${extra[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          for file in dist/*; do uvx --isolated --python "$(cat .python-version)" --from "$file" docbokki check; done
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.index }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reviewed-distributions
+          path: dist/
+      - name: Match the approved digests before upload
+        env:
+          WHEEL_SHA: ${{ inputs.wheel_sha256 }}
+          SDIST_SHA: ${{ inputs.sdist_sha256 }}
+        shell: bash
+        run: |
+          files=(dist/*)
+          wheels=(dist/*.whl)
+          sources=(dist/*.tar.gz)
+          [[ ${#files[@]} == 2 && ${#wheels[@]} == 1 && ${#sources[@]} == 1 ]]
+          [[ $(sha256sum "${wheels[0]}" | cut -d' ' -f1) == "$WHEEL_SHA" ]]
+          [[ $(sha256sum "${sources[0]}" | cut -d' ' -f1) == "$SDIST_SHA" ]]
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: ${{ inputs.index == 'pypi' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
