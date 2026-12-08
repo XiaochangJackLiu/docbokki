@@ -3,11 +3,22 @@ schema: 3
 uid: F-00013
 type: feature
 slug: release-automation
-state: active
+state: delivered
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/8
-evidence: []
+evidence:
+- stage: delivery
+  commit: a4730bd2228ac2bb032daac3266d54fe06668bf2bc74cba200669c8a03c5b998
+  path: .github/workflows/publish.yml
+- stage: acceptance
+  commit: a4730bd2228ac2bb032daac3266d54fe06668bf2bc74cba200669c8a03c5b998
+  path: tests/release_flow.py
+  command: uv run --locked python tests/release_flow.py -v
+- stage: acceptance
+  commit: a4730bd2228ac2bb032daac3266d54fe06668bf2bc74cba200669c8a03c5b998
+  path: scripts/release_index.py
+  command: sh tests/run.sh && uv run --locked python tests/native_ci.py linux
 ---
 
 # Automate a reviewed package release
@@ -36,3 +47,17 @@ Serialize release operations across the repository with cancellation disabled. R
 ## Acceptance for a future implementation
 
 Demonstrate the sequence in fixtures before enabling production. Cover a green run, repeated requests, stale main during an approval wait, conflicting tag, mismatched or missing artifacts, partial uploads, denied approval and an installation failure after successful production upload. Verify no second upload, public Release or hidden permission escalation occurs in a failed run. Make the complete promotion scope visible to production reviewers before they approve.
+
+## Verification notes
+
+### Delivery 1
+
+Single main-only dispatch with default preview. An explicit promotion passes one artifact ID and sealed manifest through draft creation, TestPyPI, production and automatic public Release publication after successful production install. The production environment review authorizes the complete promotion. The published 0.3.3 checksum commands reconcile existing releases read-only.
+
+### Acceptance 2
+
+15 offline protocol scenarios passed, including repeat reconciliation, stale main, skipped native job, weak or denied approvals, wrong tag, edited draft, altered manifest, missing or changed package, partial index, incorrect provenance and unsuccessful production installation. actionlint 1.7.12 validated both workflows. No F-00013 workflow was dispatched.
+
+### Acceptance 3
+
+Fresh Linux checkout, uv 0.13.13 and CPython 3.13.18: full regression and native installed-wheel smoke passed. Real read-only checks of both 0.3.3 indexes validated original provenance and fresh installations. A synthetic future version built a wheel and sdist locally; both reported its version, checked 15 records, and matched the sealed manifest. Current 0.3.3 package bytes matched production. Hosted production mutations and OIDC uploads were not exercised.

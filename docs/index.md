@@ -20,7 +20,7 @@
 - [F-00009 Document the architecture and relocate the repository register](features/F-00009/F-00009-self-host-docs.md "F-00009") — delivered
 - [F-00010 Test main on three native operating systems](features/F-00010/F-00010-native-ci.md "F-00010") — delivered
 - [F-00011 Prepare the first PyPI distribution](features/F-00011/F-00011-first-pypi-release.md "F-00011") — delivered
-- [F-00013 Automate a reviewed package release](features/F-00013/F-00013-release-automation.md "F-00013") — active
+- [F-00013 Automate a reviewed package release](features/F-00013/F-00013-release-automation.md "F-00013") — delivered
 
 ## Decisions
 
