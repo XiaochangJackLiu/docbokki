@@ -4,33 +4,24 @@
 
 A Python CLI and Agent Skill for keeping architecture, features, designs, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
 
-## Read this repository’s register
+See the [changelog](CHANGELOG.md) for user-visible changes by version.
 
-Start with the [document index](docs/index.md) or read the [runtime architecture](docs/architecture/A-00002-runtime.md). The [former register entry](records/README.md) leads to the index. Old commit-pinned record links retain their original paths. For an old branch-relative deep link, use the index or the [pre-move register](https://github.com/XiaochangJackLiu/docbokki/tree/50104c0ff657342d48cbfc836140619ffdd2954b6585c2cbd677b92cc996c581/records).
+## Install the CLI
 
-- [Read and verify Markdown records](docs/features/F-00002/F-00002-markdown-records.md) documents this migration.
-- [Self-host the docbokki register](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
-
-```sh
-docbokki list
-docbokki show F-00002
-docbokki show F-00002 --json
-docbokki check
-sh tests/run.sh
-```
-
-## Install the CLI and skill
-
-With Git, uv and CPython 3.13.5 or later in the 3.13 series, install the command from the root of this checkout:
+The following command installs 0.3.3 from PyPI once that version is published there. Use Git, uv and CPython 3.13.5 or later in the 3.13 series.
 
 ```sh
-uv tool install --python 3.13 .
+uv tool install --python 3.13 'docbokki==0.3.3'
 docbokki --version
 ```
 
-If you already have the wheel, use `uv tool install --python 3.13 ./dist/docbokki-0.3.3-py3-none-any.whl` with its actual path.
+## Add the matching Agent Skill
 
-For agents, copy [the docbokki skill directory](.agents/skills/docbokki/) into the target’s skill-discovery location, keeping the basename `docbokki`. It contains the [instructions](.agents/skills/docbokki/SKILL.md) and workflow reference. Make the installed `docbokki` command available on the agent’s PATH. From the target Git worktree root, run:
+The wheel installs the CLI. To give an agent the instructions and references, copy the complete `.agents/skills/docbokki/` directory from the [reviewed 0.3.3 source](https://github.com/XiaochangJackLiu/docbokki/tree/27f784009ebac6eed418eb91ae9dba4502dea990fb29821f7aa23c77e86b9ab7/.agents/skills/docbokki) into the target repository at the same path. Keep `docbokki` on the agent’s PATH and check that `docbokki --version` matches the version in `SKILL.md`.
+
+## Initialize a project
+
+From the target Git worktree root, run:
 
 ```sh
 docbokki init --dry-run
@@ -61,7 +52,21 @@ The [relocation scope](https://github.com/XiaochangJackLiu/docbokki/blob/500781f
 
 See the [format and workflow reference](.agents/skills/docbokki/references/records.md) for clickable links, short names, exact-byte approval and cross-clone collisions.
 
-## Develop and install the CLI
+## Read this repository’s register
+
+Start with the [document index](docs/index.md) or read the [runtime architecture](docs/architecture/A-00002-runtime.md). The [former register entry](records/README.md) leads to the index. Old commit-pinned record links retain their original paths. For an old branch-relative deep link, use the index or the [pre-move register](https://github.com/XiaochangJackLiu/docbokki/tree/50104c0ff657342d48cbfc836140619ffdd2954b6585c2cbd677b92cc996c581/records).
+
+- [Read and verify Markdown records](docs/features/F-00002/F-00002-markdown-records.md) documents this migration.
+- [Self-host the docbokki register](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) links the original feature to its decision and the definition of acceptance evidence.
+
+```sh
+docbokki list
+docbokki show F-00002
+docbokki show F-00002 --json
+docbokki check
+```
+
+## Develop the CLI
 
 The root `pyproject.toml` defines the Python package in `src/docbokki/`. Development uses CPython 3.13.18 and the root `uv.lock`. Run the following commands from the repository root:
 
@@ -74,7 +79,7 @@ uv build
 uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
 ```
 
-The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. A local wheel can be installed before any package index release.
+The installer enables tracked Git hooks for this clone. Before committing, the hook checks staged Python blobs with Ruff, checks the staged diff for whitespace errors and conflict markers, and runs the staged validator against the proposed register. It only reports errors. Use `ruff format PATH` to format a selected Python file, then review and stage the change. Run `sh tests/run.sh` for full integration, actual commit-hook and isolated wheel tests. To install a contributor checkout locally, run `uv tool install --python 3.13 .` from its root.
 
 ## License
 

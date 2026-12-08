@@ -7,7 +7,14 @@ metadata:
 compatibility: Requires Git with full history and docbokki 0.3.3 on PATH. Use CPython 3.13.5 or later in the 3.13 series.
 ---
 
-Use the installed `docbokki` console command from the target Git worktree. The commands below are subcommands of `docbokki`. Install the matching CLI by running `uv tool install --python 3.13 .` from the root of the docbokki source checkout, or install its wheel. Confirm the version with `docbokki --version`.
+Use the installed `docbokki` command from the target Git worktree. Once 0.3.3 is published on PyPI, install the matching CLI and confirm its version:
+
+```sh
+uv tool install --python 3.13 'docbokki==0.3.3'
+docbokki --version
+```
+
+Install this Skill separately by copying the entire `.agents/skills/docbokki/` directory from the [reviewed 0.3.3 source](https://github.com/XiaochangJackLiu/docbokki/tree/27f784009ebac6eed418eb91ae9dba4502dea990fb29821f7aa23c77e86b9ab7/.agents/skills/docbokki) into the target repository at the same path. Keep its references alongside this file. Check that the installed CLI is on the agent’s PATH and reports the version in the metadata above.
 
 For a new project, run `docbokki init --dry-run` and then `docbokki init` from the Git worktree root. Open `docs/index.md` for the generated document index and commit the three scaffold files. Existing `records/` registers keep their original paths and receipts. For a CRLF error in an existing register, follow the [LF checkout procedure](references/records.md#lf-checkouts-and-existing-registers). If initialization reports a conflict, inspect the named files before changing anything.
 

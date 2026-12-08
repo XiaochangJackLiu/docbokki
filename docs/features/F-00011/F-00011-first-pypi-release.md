@@ -5,7 +5,8 @@ type: feature
 slug: first-pypi-release
 state: delivered
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/7
 evidence:
 - stage: delivery
   commit: 1e0e76ec6e2ffe475e40b898aea97b4c3352751671f69342f3facddb2be263ea
