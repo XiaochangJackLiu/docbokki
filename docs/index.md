@@ -18,6 +18,7 @@
 - [F-00007 Document the contributor workflow](features/F-00007/F-00007-contributor-workflow.md "F-00007") — delivered
 - [F-00008 Initialize project documents under docs](features/F-00008/F-00008-docs-register.md "F-00008") — delivered
 - [F-00009 Document the architecture and relocate the repository register](features/F-00009/F-00009-self-host-docs.md "F-00009") — delivered
+- [F-00010 Test main on three native operating systems](features/F-00010/F-00010-native-ci.md "F-00010") — planned
 
 ## Decisions
 
