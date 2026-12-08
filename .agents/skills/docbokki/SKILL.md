@@ -3,8 +3,8 @@ name: docbokki
 description: Register and review Architecture, Features, Designs, Decisions and Terms as Markdown documents in Git. Use when a change needs stable document links, traceable implementation evidence, or exact-version approval.
 license: MIT
 metadata:
-  version: "0.3.3rc3"
-compatibility: Requires Git with full history and docbokki 0.3.3rc3 on PATH. Use CPython 3.13.5 or later in the 3.13 series.
+  version: "0.3.3"
+compatibility: Requires Git with full history and docbokki 0.3.3 on PATH. Use CPython 3.13.5 or later in the 3.13 series.
 ---
 
 Use the installed `docbokki` console command from the target Git worktree. The commands below are subcommands of `docbokki`. Install the matching CLI by running `uv tool install --python 3.13 .` from the root of the docbokki source checkout, or install its wheel. Confirm the version with `docbokki --version`.
