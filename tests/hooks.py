@@ -429,6 +429,7 @@ def test_docs_commit_hook(tmp, tool):
         "ruff.toml",
         "uv.lock",
         "pyproject.toml",
+        "packaging/README.md",
         ".python-version",
         "LICENSE",
     )
