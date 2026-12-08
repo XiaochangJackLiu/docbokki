@@ -5,7 +5,8 @@ type: feature
 slug: release-automation
 state: planned
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/8
 evidence: []
 ---
 
@@ -23,8 +24,8 @@ The current native workflow tests main on Ubuntu, Windows and macOS. The current
 2. From a clean checkout with the pinned toolchain, build one universal wheel and one sdist. Validate inventory, metadata and digests and exercise both installations. Store the exact files and a manifest in the same run's immutable artifact. Record repository, source SHA, version, run and artifact IDs, filenames, sizes and SHA-256 values. Present this identity to reviewers. Every subsequent job verifies the transferred files against it.
 3. Use a dedicated repository-write job to create an annotated version tag on the source SHA and a draft Release from that version's changelog section. Read back the peeled SHA, draft flag and notes. A matching tag or draft can be reused after verification. An unexpected tag object, commit, release state or edited draft stops the run for review.
 4. Wait for a human reviewer in the main-only TestPyPI environment. Upload only the two manifest files via Trusted Publishing. A separate read-only verifier checks the exact version JSON, re-downloads both files, compares bytes and digests, and installs the downloaded wheel with dependencies resolved from production PyPI. Exercise the CLI and the matching Skill in an empty Git repository.
-5. Require a separate production environment review after the TestPyPI results are available. Show the tested source, digests, rehearsal results and draft URL. Verify the actual production reviewer and main-only deployment restrictions before queueing. Recheck the TestPyPI files, then upload the original artifact pair to production via its own OIDC publisher.
-6. Download and verify both production files. From an isolated tool environment install the exact version by name from production PyPI and verify the installed distribution came from the expected wheel. Check the CLI version, initialization, registration, document display and validation. Proposed final gate for owner review: require an explicit GitHub Release approval after these results, then publish only the previously verified draft. Check the resulting public tag, release and URLs.
+5. Require a separate production environment review authorizing both production upload and subsequent public Release publication after the TestPyPI results are available. Show the tested source, digests, rehearsal results and draft URL. Verify the actual production reviewer and main-only deployment restrictions before queueing. Recheck the TestPyPI files, then upload the original artifact pair to production via its own OIDC publisher.
+6. Download and verify both production files. From an isolated tool environment install the exact version by name from production PyPI and verify the installed distribution came from the expected wheel. Check the CLI version, initialization, registration, document display and validation. Once these results pass, a separate contents-write job automatically publishes only the verified draft under that same production approval. Check the resulting public tag, release and URLs.
 
 ## Permissions and recovery
 
@@ -34,4 +35,4 @@ Serialize release operations across the repository with cancellation disabled. R
 
 ## Acceptance for a future implementation
 
-Demonstrate the sequence in fixtures before enabling production. Cover a green run, repeated requests, stale main during an approval wait, conflicting tag, mismatched or missing artifacts, partial uploads, denied approval and an installation failure after successful production upload. Verify no second upload, public Release or hidden permission escalation occurs in a failed run. Obtain maintainer review of the final Release approval policy and reviewer assignments before enabling this workflow.
+Demonstrate the sequence in fixtures before enabling production. Cover a green run, repeated requests, stale main during an approval wait, conflicting tag, mismatched or missing artifacts, partial uploads, denied approval and an installation failure after successful production upload. Verify no second upload, public Release or hidden permission escalation occurs in a failed run. Make the complete promotion scope visible to production reviewers before they approve.
