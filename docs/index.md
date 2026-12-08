@@ -19,7 +19,7 @@
 - [F-00008 Initialize project documents under docs](features/F-00008/F-00008-docs-register.md "F-00008") — delivered
 - [F-00009 Document the architecture and relocate the repository register](features/F-00009/F-00009-self-host-docs.md "F-00009") — delivered
 - [F-00010 Test main on three native operating systems](features/F-00010/F-00010-native-ci.md "F-00010") — delivered
-- [F-00011 Prepare the first PyPI distribution](features/F-00011/F-00011-first-pypi-release.md "F-00011") — planned
+- [F-00011 Prepare the first PyPI distribution](features/F-00011/F-00011-first-pypi-release.md "F-00011") — delivered
 
 ## Decisions
 
