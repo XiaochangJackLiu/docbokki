@@ -3,18 +3,15 @@ name: Native regression
 on:
   push:
     branches: [main]
+  # All three jobs are required on main, even for documentation-only PRs.
   pull_request:
     branches: [main]
-    paths:
-      - .github/workflows/native-ci.yml
-      - tests/native_ci.py
 
 permissions:
   contents: read
 
 jobs:
   native:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     name: Native / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -36,7 +33,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Test the proposed merge on PRs and the exact pushed commit on main.
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
