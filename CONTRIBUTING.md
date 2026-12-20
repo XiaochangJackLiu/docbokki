@@ -35,6 +35,10 @@ After opening the Draft PR, commit implementation and verification in reviewable
 
 ## Merge and ID collisions
 
+The [native CI workflow](.github/workflows/native-ci.yml) checks the proposed merge on Ubuntu, Windows and macOS for every PR targeting `main`, including documentation changes. A maintainer may need to authorize a fork's workflow run. Keep the branch up to date, resolve outstanding conversations and wait for all three checks. If a check is missing, check the workflow triggers and job names before retrying.
+
+The [main branch ruleset](https://github.com/XiaochangJackLiu/docbokki/rules/30053003) requires a PR and a merge commit. It allows solo maintenance with zero required reviewer approvals. It blocks deletion and force pushes. Keep the three required GitHub Actions check names in sync with the native matrix when changing runners.
+
 Fetch the current target and run `docbokki check-merge origin/main` from the clean, committed topic branch before merging. Linked worktrees on one OS share an allocator. Independent clones can issue the same ID even for different records with identical file contents.
 
 If the check reports a collision, stop the merge. On the clean branch that owns the unmerged initial-state draft, run `docbokki renumber-draft ID --against origin/main`. Inspect the changed paths and links, commit the repair, update the branch and PR references to the replacement ID, then rerun both checks. Preserve prior commit history. If a record was approved, a dependent is closed, or a reference is ambiguous, ask the owners to resolve the specific conflict before integration. [Record and collision rules](.agents/skills/docbokki/references/records.md#independent-branches)
