@@ -43,10 +43,22 @@ class Handoff(unittest.TestCase):
             head_repository=repo,
         )
         self.pull = dict(
-            merged_at="2026-12-08", merge_commit_sha=self.after, base=dict(ref="main", repo=repo)
+            number=10, merged_at="2026-12-08", merge_commit_sha=self.after, base=dict(ref="main", repo=repo)
         )
+        self.detail = dict(self.pull, merged=True, merged_by={"login": flow.REVIEWER})
         self.main_sha = self.after
-        self.jobs = [dict(name=name, conclusion="success") for name in flow.EXPECTED_JOBS]
+        self.jobs = [
+            dict(
+                name=name,
+                conclusion="success",
+                status="completed",
+                run_id=21,
+                run_attempt=1,
+                head_sha=self.after,
+            )
+            for name in flow.EXPECTED_JOBS
+        ]
+        self.attempts = {1: self.jobs}
         self.old_controllers = []
         self.publishers = []
         self.env = self.enterContext(
@@ -95,10 +107,13 @@ class Handoff(unittest.TestCase):
             return {"object": {"type": "commit", "sha": self.main_sha}}
         if path.startswith("actions/workflows/native-ci.yml/runs?"):
             return {"workflow_runs": [self.ci]}
-        if path == "actions/runs/21/attempts/1/jobs?per_page=100":
-            return {"jobs": self.jobs, "total_count": len(self.jobs)}
+        for attempt, jobs in self.attempts.items():
+            if path == f"actions/runs/21/attempts/{attempt}/jobs?per_page=100":
+                return {"jobs": jobs, "total_count": len(jobs)}
         if path == f"commits/{self.after}/pulls?per_page=100":
             return [self.pull]
+        if path == "pulls/10":
+            return self.detail
         for name, runs in (("version-handoff", self.old_controllers), ("publish", self.publishers)):
             if path.startswith(f"actions/workflows/{name}.yml/runs?"):
                 return {"total_count": len(runs), "workflow_runs": runs}
@@ -165,6 +180,75 @@ class Handoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "main moved"):
             self.phase()
 
+    def test_partial_reruns_use_latest_result_per_platform_in_one_run(self):
+        self.ci["run_attempt"] = 3
+        self.jobs[0]["conclusion"] = self.jobs[1]["conclusion"] = "failure"
+        self.attempts[2] = [dict(self.jobs[0], run_attempt=2, conclusion="success")]
+        self.attempts[3] = [dict(self.jobs[1], run_attempt=3, conclusion="success")]
+        self.phase()
+        self.assertEqual(Path("output").read_text(), "version=0.3.4\n")
+        os.environ["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+        self.phase("receive")
+        self.jobs[0]["conclusion"] = "success"
+        self.attempts[2][0]["conclusion"] = "failure"
+        with self.assertRaisesRegex(ValueError, "three successful"):
+            self.phase("receive")
+
+    def test_partial_rerun_rejects_ambiguous_or_unrelated_history(self):
+        self.ci["run_attempt"] = 2
+        self.attempts[2] = [dict(self.jobs[0], run_attempt=2)]
+        for changes in (
+            dict(run_id=22),
+            dict(run_attempt=2),
+            dict(head_sha=self.before),
+            dict(status="in_progress"),
+            dict(name=self.jobs[0]["name"]),
+            dict(name="Unknown"),
+            dict(conclusion="skipped"),
+        ):
+            with (
+                self.subTest(changes=changes),
+                patch.dict(self.jobs[1], changes),
+                self.assertRaises(ValueError),
+            ):
+                self.phase()
+        self.assertFalse(Path("output").exists())
+
+    def test_owner_merge_required_by_both_workflows(self):
+        for phase, event in (("qualify", "workflow_run"), ("receive", "workflow_dispatch")):
+            os.environ["GITHUB_EVENT_NAME"] = event
+            for changes in (
+                dict(merged_by=None),
+                dict(merged_by={"login": "someone-else"}),
+                dict(merged=False),
+                dict(merge_commit_sha=self.before),
+            ):
+                with self.subTest(phase=phase, changes=changes), patch.dict(self.detail, changes):
+                    with self.assertRaisesRegex(ValueError, "owner must merge"):
+                        self.phase(phase)
+        self.assertFalse(Path("output").exists())
+
+    def test_old_push_coordinator_at_new_main_does_not_suppress_release(self):
+        self.old_controllers.append(dict(id=30, display_title="CD via CI 20", status="completed"))
+        self.phase()
+        self.assertEqual(Path("output").read_text(), "version=0.3.4\n")
+
+    def test_recovery_requires_matching_handoff_even_after_failed_publisher(self):
+        os.environ.update(
+            GITHUB_EVENT_NAME="workflow_dispatch", REQUESTED_OPERATION="recover", GITHUB_ACTOR=flow.REVIEWER
+        )
+        self.old_controllers.append(dict(id=30, display_title="CD via CI 20", status="completed"))
+        self.publishers.append(
+            dict(id=29, display_title="promote docbokki 0.3.4", status="completed", conclusion="failure")
+        )
+        with self.assertRaisesRegex(ValueError, "no completed handoff"):
+            self.phase("receive")
+        self.old_controllers[0]["display_title"] = "CD via CI 21"
+        self.main_sha = self.commit("0.3.4", deps="newer")
+        self.assertIsNone(gate.transition(self.after, self.main_sha))
+        with self.assertRaisesRegex(ValueError, "exact repository main checkout"):
+            self.phase("receive")
+
     def test_prior_runs_or_missing_boundary_never_guess(self):
         for title in ("Native regression (main)", "CI " + "X" * 40):
             self.ci["display_title"] = title
@@ -201,6 +285,9 @@ class Handoff(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "manual promotion"):
             self.phase("receive")
         os.environ["REQUESTED_OPERATION"] = "recover"
+        with self.assertRaisesRegex(ValueError, "only the owner"):
+            self.phase("receive")
+        os.environ["GITHUB_ACTOR"] = flow.REVIEWER
         with self.assertRaisesRegex(ValueError, "no completed handoff"):
             self.phase("receive")
         self.old_controllers.append(dict(id=30, display_title="CD via CI 21", status="completed"))

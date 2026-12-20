@@ -33,7 +33,17 @@ class ReleaseTest(unittest.TestCase):
         self.release = None
         self.calls = []
         self.live = self.source
-        self.jobs = [{"name": job, "conclusion": "success"} for job in flow.EXPECTED_JOBS]
+        self.jobs = [
+            dict(
+                name=job,
+                conclusion="success",
+                status="completed",
+                run_id=21,
+                run_attempt=1,
+                head_sha=self.source,
+            )
+            for job in flow.EXPECTED_JOBS
+        ]
         self.files_on_index = {name: {} for name in index.INDEXES}
         self.reviews = []
         self.enterContext(

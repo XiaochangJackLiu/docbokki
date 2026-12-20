@@ -6,7 +6,7 @@ import re
 import subprocess
 import tomllib
 
-from release_flow import REPO, emit, github, native_ci, notes, require
+from release_flow import REPO, REVIEWER, STALE_MAIN, emit, github, native_ci, notes, require
 
 OID = r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
 STABLE = r"(?:0|[1-9][0-9]*)"
@@ -49,7 +49,7 @@ def eligible(source, native_id):
         "expected the exact repository main checkout",
     )
     target = github("git/ref/heads/main")["object"]
-    require((target["type"], target["sha"]) == ("commit", source), "main moved")
+    require((target["type"], target["sha"]) == ("commit", source), STALE_MAIN)
     run = native_ci(source)
     require(
         str(run["id"]) == native_id
@@ -63,16 +63,24 @@ def eligible(source, native_id):
         return None
     version = transition(boundary[1], source)
     if version is not None:
-        pulls = github(f"commits/{source}/pulls?per_page=100")
+        matches = [
+            pr["number"]
+            for pr in github(f"commits/{source}/pulls?per_page=100")
+            if pr["merged_at"]
+            and pr["merge_commit_sha"] == source
+            and pr["base"]["repo"]["full_name"] == REPO
+            and pr["base"]["ref"] == "main"
+        ]
+        require(len(matches) == 1, "expected one merged PR on repository main")
+        # The associated-PR list does not identify the person who performed the merge.
+        pull = github(f"pulls/{matches[0]}")
         require(
-            any(
-                pr["merged_at"]
-                and pr["merge_commit_sha"] == source
-                and pr["base"]["repo"]["full_name"] == REPO
-                and pr["base"]["ref"] == "main"
-                for pr in pulls
-            ),
-            "source is not a merged PR on repository main",
+            pull["merged"]
+            and pull["merge_commit_sha"] == source
+            and pull["base"]["repo"]["full_name"] == REPO
+            and pull["base"]["ref"] == "main"
+            and (pull.get("merged_by") or {}).get("login") == REVIEWER,
+            "the owner must merge the release PR into main",
         )
     return version
 
@@ -93,12 +101,16 @@ def workflow_runs(workflow, source, event):
         page += 1
 
 
-def previously_requested(source, version, run_id):
+def handoffs(source, native_id):
+    # A skipped coordinator for an older push can share this default-branch SHA.
+    for run in workflow_runs("version-handoff.yml", source, "workflow_run"):
+        if run["display_title"] == f"CD via CI {native_id}":
+            yield run
+
+
+def previously_requested(source, version, native_id, run_id):
     # A prior trusted coordinator could have posted successfully even if its response was lost.
-    if any(
-        r["id"] < run_id and re.fullmatch(r"CD via CI [1-9][0-9]*", r["display_title"])
-        for r in workflow_runs("version-handoff.yml", source, "workflow_run")
-    ):
+    if any(r["id"] < run_id for r in handoffs(source, native_id)):
         return True
     return bool(promotion_attempts(source, version))
 
@@ -112,6 +124,11 @@ def promotion_attempts(source, version):
 
 
 def verify_recovery(source, version, native_id, current_id):
+    require(os.environ["GITHUB_ACTOR"] == REVIEWER, "only the owner can request recovery")
+    require(
+        any(r["status"] == "completed" for r in handoffs(source, native_id)),
+        "no completed handoff to recover",
+    )
     attempts = [r for r in promotion_attempts(source, version) if r["id"] != current_id]
     if attempts:
         require(
@@ -120,14 +137,6 @@ def verify_recovery(source, version, native_id, current_id):
                 for r in attempts
             ),
             "a promotion is pending or already succeeded",
-        )
-    else:
-        require(
-            any(
-                r["display_title"] == f"CD via CI {native_id}" and r["status"] == "completed"
-                for r in workflow_runs("version-handoff.yml", source, "workflow_run")
-            ),
-            "no completed handoff to recover",
         )
 
 
@@ -138,7 +147,8 @@ def main():
     expected_event = "workflow_run" if phase == "qualify" else "workflow_dispatch"
     require(os.environ["GITHUB_EVENT_NAME"] == expected_event, "unexpected workflow event")
     source = os.environ["SOURCE"]
-    version = eligible(source, os.environ["NATIVE_RUN"])
+    native_id = os.environ["NATIVE_RUN"]
+    version = eligible(source, native_id)
     if phase == "receive":
         require(version and version == os.environ["VERSION"], "source is not the requested version bump")
         operation = os.environ["REQUESTED_OPERATION"]
@@ -155,12 +165,12 @@ def main():
                 "duplicate automatic promotion; inspect the earlier attempt",
             )
         if operation == "recover":
-            verify_recovery(source, version, os.environ["NATIVE_RUN"], int(os.environ["GITHUB_RUN_ID"]))
+            verify_recovery(source, version, native_id, int(os.environ["GITHUB_RUN_ID"]))
         return
     if not version:
         print("No qualifying version change.")
     elif os.environ["GITHUB_RUN_ATTEMPT"] != "1" or previously_requested(
-        source, version, int(os.environ["GITHUB_RUN_ID"])
+        source, version, native_id, int(os.environ["GITHUB_RUN_ID"])
     ):
         print("An earlier handoff may have started. Inspect the publisher before fixed-source recovery.")
     else:
