@@ -19,6 +19,10 @@ evidence:
   commit: 4e5b724bad4a5151c1560e321f6d315e133fbfbb88479ef700d2011b8be0f428
   path: tests/run.sh
   command: sh tests/run.sh && uv run --locked python tests/native_ci.py linux
+- stage: acceptance
+  commit: f442057be8114626ec1a87cfac6467ffa57f8d76739c67a4e64d2ca4c5efbefd
+  path: tests/version_gate.py
+  command: sh tests/run.sh && uv run --locked python tests/native_ci.py darwin
 ---
 
 # Start CD after a version bump merges
@@ -47,3 +51,7 @@ Eleven offline scenarios using actual Git commits passed, covering unchanged and
 ### Acceptance 3
 
 A clean Linux clone passed the full regression, installed-wheel smoke, fifteen existing release scenarios, staged hooks and historical approvals. actionlint 1.7.12 and Ruff passed. Rebuilt 0.3.3 wheel and sdist matched the published digests. Release dispatch, real uploads and publication were not exercised.
+
+### Acceptance 4
+
+The full macOS regression and installed-wheel checks passed, including 16 handoff tests and 15 release tests. Offline cases cover overlapping pushes, owner authorization, partial CI retries, mismatched run history and recovery after main advances. The runbook asks maintainers to pause merges until publication finishes. No hosted dispatch or upload was attempted.
