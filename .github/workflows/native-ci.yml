@@ -1,4 +1,9 @@
 name: Native regression
+# The REST run retains the server's push boundary even for a multi-commit merge.
+run-name: >-
+  ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !github.event.forced && !github.event.created && !github.event.deleted &&
+      format('CI {0}', github.event.before) || format('Native regression ({0})', github.ref_name) }}
 
 on:
   push:

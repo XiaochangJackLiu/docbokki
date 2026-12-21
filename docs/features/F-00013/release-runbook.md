@@ -1,16 +1,22 @@
 # Release a reviewed version
 
-The [release automation Feature](F-00013-release-automation.md "F-00013") applies to stable releases after 0.3.3. Prepare the package version, lockfile, Skill version, installation examples and an English `## <version>` section in the root changelog in a reviewed PR. After merge, copy the full main commit ID. Wait for the Ubuntu, Windows and macOS jobs of the native main push workflow to pass.
+The [release automation Feature](F-00013-release-automation.md "F-00013") applies to stable releases after 0.3.3. Prepare the package version, lockfile, Skill version, installation examples and an English `## <version>` section in the root changelog in a reviewed PR.
 
-## Preview and promotion
+## Version-changing merges
 
-In GitHub Actions, select **Publish reviewed distributions** on `main`. Supply `version` and `source`. A dispatch defaults to `operation=preview`: it checks current main, CI, version metadata and environment protections, builds both distributions, exercises the installed CLI and reports the manifest. Preview stops before storing a promotion artifact or writing a tag, Release or index file.
+**Pause other merges from the version bump until the public Release is verified.** This is an operating procedure. The workflow can detect a changed main but cannot lock the branch. Finish or explicitly abandon any earlier release first.
 
-When a maintainer authorizes a release, dispatch once with the same inputs and `operation=promote`. The run builds one wheel and one source distribution. Record the artifact ID, artifact digest and manifest from its summary. The subsequent jobs download that artifact by ID and check the manifest digest, source, run and both file digests. Ordinary pushes, tags and releases do not dispatch the publisher.
+The repository owner (`XiaochangJackLiu`) reviews the final diff and personally merges the version PR. That merge authorizes automatic preparation, including tag and draft creation. Both workflows check GitHub's recorded merger on the exact PR. A merge by another account, including a bot, stops before building. The owner can merge their own PR. This check does not establish independent review or protect workflow files from edits by other writers.
+
+Every push to main runs native CI. The [version-change handoff](../F-00014/F-00014-version-bump-cd.md "F-00014") checks the previous and resulting commits recorded by that push, including multi-commit merges. An unchanged package version ends the check. A stable numeric increase with its own changelog section can proceed only for a merged PR on current main whose exact commit passed all three native jobs.
+
+After CI, **Check merged package version** starts **Publish reviewed distributions** once for the eligible commit. The coordinator identifies a previous handoff by the exact native run ID and commit. A skipped handoff for an older push can share the new main commit without blocking its release. The dispatch job has no checkout. It uses the built-in token for an explicit workflow dispatch, which GitHub permits even though ordinary token-generated pushes do not start another run. The publisher independently checks the source, native run and version change before building. Tag or Release events cannot start the publisher. [GitHub workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+The publisher builds one wheel and one source distribution. Its summary identifies the sealed manifest and immutable artifact. Subsequent jobs download that artifact by ID and verify its source, run and file digests.
 
 | Gate | What the operator reviews | What happens on success |
 | --- | --- | --- |
-| Tag and draft | The maintainer chose the exact green main commit at dispatch. | Create or verify its annotated tag. Derive the release notes from that version's changelog section and retain the draft's ID. |
+| Tag and draft | The reviewed version bump reached main and its exact commit passed native CI. | Create or verify its annotated tag. Derive the release notes from that version's changelog section and retain the draft's ID. |
 | TestPyPI | The owner approves the main-only `testpypi` deployment. | Upload the sealed package pair, verify the index files and provenance, install the exact downloaded wheel and test the CLI with the tagged Skill. Dependencies resolve from PyPI. |
 | Production | The owner approves the main-only `pypi` deployment after inspecting the rehearsal and digests. This authorizes both production upload and subsequent GitHub Release publication. | Promote the same bytes. Download and check both production files. Install the exact version by name from production PyPI in an empty tool directory and exercise the CLI and Skill. |
 | Public Release | The production install job and both index checks passed. | A separate repository-write job publishes the verified draft with the canonical tag and reads it back. No second release click is required. |
@@ -19,12 +25,26 @@ Each run needs its own approvals. Keep the two existing Trusted Publishers bound
 
 ## Failures and recovery
 
-The repository-wide concurrency group serializes promotions. Check the existing run before dispatching again. Use the approval history, manifest, draft ID, immutable artifact and both indexes to determine which mutations completed. With the original artifact still available, a failed-job rerun can reconcile state after the owner authorizes recovery. If the artifact expired, review a new dispatch. Matching complete uploads are skipped only after reading back the exact files and their index-hosted, source-bound publishing provenance. [PyPI integrity API](https://docs.pypi.org/api/integrity/)
+### When main still points to the version bump
 
-A moved main, changed CI result, altered tag, edited draft, partial upload, wrong digest, missing provenance or unsuccessful install stops promotion. After an index has accepted any file, preserve what was uploaded for investigation. If production installation fails, the GitHub Release stays in draft. The workflow checks live state before each write. GitHub and the two indexes are independent services, so a successful earlier step remains visible when a later step fails.
+1. For a transient native CI failure, use **Re-run failed jobs**. The latest result for each platform must pass within the same run and commit. If the history is incomplete, use **Re-run all jobs**.
+2. Check both workflow histories. The coordinator never redispatches on a rerun. The publisher serializes promotions. Compare the approval history, manifest, artifact, draft ID and both indexes before retrying.
+3. If the original artifact is available, prefer a failed-job rerun after owner review. To diagnose without publishing, select **Publish reviewed distributions** on main with `operation=preview`, the original stable `version`, full reviewed `source` and matching `native_run` ID.
+4. If a fresh build is necessary, the owner can dispatch `operation=recover` with those same inputs. Recovery requires a completed handoff for that native run, even after a failed publisher. An active or successful promotion blocks it. Complete uploads are reused only after checking the exact files and source-bound [index provenance](https://docs.pypi.org/api/integrity/).
+
+### If main moved
+
+Stop and inspect the original run. A later push that leaves the version unchanged cannot start a release. Neither a rerun nor `recover` can promote the old commit after main advances. Never rewind main, move a tag or substitute a newer commit in the original request.
+
+- If production has no files for the interrupted version, preserve any existing draft, tag and TestPyPI files. Record the interruption and prepare a new reviewed PR with a higher, unused stable version and complete release notes.
+- If production has any files, first reconcile both indexes, provenance, installation results and the original tag against the sealed manifest. Treat partial or conflicting uploads as a release incident. Leave any draft unpublished until the owner has reviewed the discrepancies and authorized a separate resolution.
+
+A changed CI result, altered tag, edited draft, partial upload, wrong digest, missing provenance or unsuccessful install stops promotion. After an index has accepted any file, preserve what was uploaded for investigation. If production installation fails, the GitHub Release stays in draft. The workflow checks live state before each write. GitHub and the two indexes are independent services, so a successful earlier step remains visible when a later step fails.
+
+### Historical verification
 
 The completed 0.3.3 release retains its historical sources. The checksum-only dispatch syntax verifies the original files and publisher on the selected index without uploading again. A new promotion rejects 0.3.3. Review the [first distribution Feature](../F-00011/F-00011-first-pypi-release.md "F-00011") for the original procedure.
 
 ## Local regression
 
-From the repository root, run `uv run --locked python tests/release_flow.py -v` for the offline release scenarios. The fixtures simulate GitHub and the indexes, including conflicting remote state, mismatched files and refused approvals. The repository's POSIX regression suite includes these scenarios.
+From the repository root, run `uv run --locked python tests/version_gate.py -v` and `uv run --locked python tests/release_flow.py -v` for the offline release scenarios. The fixtures simulate GitHub and the indexes, including conflicting remote state, mismatched files and refused approvals. The repository's POSIX regression suite includes these scenarios.

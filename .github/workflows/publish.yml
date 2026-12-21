@@ -10,10 +10,13 @@ on:
       source:
         description: Full reviewed main commit
         type: string
+      native_run:
+        description: Native push CI run ID for the exact version-changing merge
+        type: string
       operation:
-        description: Preview or promote through both approval gates
+        description: Automatic promotion or a fixed-commit recovery
         type: choice
-        options: [preview, promote]
+        options: [preview, promote, recover]
         default: preview
       index:
         description: Only for historical 0.3.3 checksum commands
@@ -35,13 +38,15 @@ concurrency:
 env:
   VERSION: ${{ inputs.version }}
   SOURCE: ${{ inputs.source }}
-  OPERATION: ${{ inputs.operation }}
+  OPERATION: ${{ inputs.operation == 'recover' && 'promote' || inputs.operation }}
+  REQUESTED_OPERATION: ${{ inputs.operation }}
+  NATIVE_RUN: ${{ inputs.native_run }}
 
 jobs:
   review:
     if: github.repository == 'XiaochangJackLiu/docbokki' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    permissions: {contents: read, actions: read}
+    permissions: {contents: read, actions: read, pull-requests: read}
     outputs:
       manifest: ${{ steps.seal.outputs.manifest_sha }}
       artifact: ${{ steps.store.outputs.artifact-id }}
@@ -59,6 +64,11 @@ jobs:
           WHEEL_SHA: ${{ inputs.wheel_sha256 }}
           SDIST_SHA: ${{ inputs.sdist_sha256 }}
         run: python3 scripts/release_flow.py select
+      - name: Recheck the eligible merge and CI before building
+        if: steps.select.outputs.protocol == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/version_gate.py receive
       - &uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -86,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: uv run --locked python scripts/release_flow.py seal
       - id: store
-        if: steps.select.outputs.protocol == 'release' && inputs.operation == 'promote'
+        if: steps.select.outputs.protocol == 'release' && contains(fromJSON('["promote","recover"]'), inputs.operation)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reviewed-distributions
@@ -101,7 +111,7 @@ jobs:
 
   draft:
     needs: review
-    if: inputs.operation == 'promote' && needs.review.outputs.artifact != ''
+    if: contains(fromJSON('["promote","recover"]'), inputs.operation) && needs.review.outputs.artifact != ''
     permissions: {contents: write, actions: read}
     runs-on: ubuntu-24.04
     env:

@@ -17,6 +17,7 @@ from release_index import INDEXES, REPO, fetch, indexed, verify_install
 
 EXPECTED_JOBS = {"Native / ubuntu-24.04", "Native / windows-2025", "Native / macos-15"}
 REVIEWER = "XiaochangJackLiu"
+STALE_MAIN = "main moved; stop promotion and follow the moved-main procedure in the release runbook"
 BUNDLE = Path("release-bundle")
 DIST = BUNDLE / "dist"
 MANIFEST = BUNDLE / "manifest.json"
@@ -53,7 +54,14 @@ def guard(source):
         "source must match the dispatch and checkout",
     )
     main = github("git/ref/heads/main")["object"]
-    require(main["type"] == "commit" and main["sha"] == source, "main moved; review a fresh dispatch")
+    require(main["type"] == "commit" and main["sha"] == source, STALE_MAIN)
+    run_id = native_ci(source)["id"]
+    if os.environ.get("NATIVE_RUN"):
+        require(str(run_id) == os.environ["NATIVE_RUN"], "native CI identity changed")
+    return run_id
+
+
+def native_ci(source):
     runs = github(
         "actions/workflows/native-ci.yml/runs?branch=main&event=push&per_page=100&head_sha=" + source
     )
@@ -64,13 +72,29 @@ def guard(source):
         == (source, "push", "main", "completed", "success"),
         "latest native main CI is not green",
     )
-    jobs = github(f"actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")
-    require(
-        jobs["total_count"] == len(EXPECTED_JOBS)
-        and {j["name"] for j in jobs["jobs"] if j["conclusion"] == "success"} == EXPECTED_JOBS,
-        "three successful native jobs required",
-    )
-    return run["id"]
+    # Partial reruns only replace the jobs they execute. Never fall back past a newer failure.
+    missing = EXPECTED_JOBS.copy()
+    for attempt in range(run["run_attempt"], 0, -1):
+        page = github(f"actions/runs/{run['id']}/attempts/{attempt}/jobs?per_page=100")
+        jobs = page["jobs"]
+        names = {j["name"] for j in jobs}
+        require(
+            0 < page["total_count"] == len(jobs) == len(names) and names <= EXPECTED_JOBS,
+            "unexpected or incomplete native job list",
+        )
+        for job in jobs:
+            require(
+                (job["run_id"], job["run_attempt"], job["head_sha"], job["status"])
+                == (run["id"], attempt, source, "completed"),
+                "unexpected native job identity",
+            )
+            if job["name"] in missing:
+                require(job["conclusion"] == "success", "three successful native jobs required")
+                missing.remove(job["name"])
+        if not missing:
+            break
+    require(not missing, "three successful native jobs required")
+    return run
 
 
 def protection(index):
@@ -388,6 +412,8 @@ def main():
         MANIFEST.write_text(json.dumps(m, sort_keys=True, indent=2) + "\n")
         emit("manifest_sha", manifest_digest())
         with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+            if os.environ["OPERATION"] == "promote":
+                print("**Pause merges to main until publication and verification finish.**", file=summary)
             print("### Reviewed release manifest\n```json\n" + MANIFEST.read_text() + "```", file=summary)
         return
     m = bundle(v, source, run)
