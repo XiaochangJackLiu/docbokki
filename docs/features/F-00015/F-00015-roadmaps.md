@@ -5,7 +5,8 @@ type: feature
 slug: roadmaps
 state: planned
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/13
 evidence: []
 ---
 
@@ -33,3 +34,5 @@ Start with a Product Roadmap. Put “Plan a release in Git” under Now and “R
 ## Boundaries
 
 This Feature owns Roadmap identity, priorities, default selection and revision history. Milestone scope and explicit human completion belong to the Milestone Feature. Progress calculations, Task management, release publication and external synchronization are separate work. This planning PR changes documentation only.
+
+- [Roadmap records and primary selection](../../design/DS-00001-roadmap-records.md "DS-00001")

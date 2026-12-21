@@ -25,6 +25,10 @@
 - [F-00014 Start CD after a version bump merges](features/F-00014/F-00014-version-bump-cd.md "F-00014") — delivered
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — planned
 
+## Designs
+
+- [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — draft
+
 ## Decisions
 
 - [D-00001 Keep formal records in Git](decisions/D-00001-keep-formal-records-in-git.md "D-00001") — proposed
