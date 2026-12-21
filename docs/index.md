@@ -6,6 +6,7 @@
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft
+- [A-00003 Project knowledge and execution](architecture/A-00003-knowledge-and-execution.md "A-00003") — draft
 
 ## Features
 
@@ -26,6 +27,7 @@
 ## Decisions
 
 - [D-00001 Keep formal records in Git](decisions/D-00001-keep-formal-records-in-git.md "D-00001") — proposed
+- [D-00002 Choose between records and generated views](decisions/D-00002-records-and-views.md "D-00002") — proposed
 
 ## Terms
 
