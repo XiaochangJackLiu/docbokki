@@ -1,0 +1,39 @@
+# Product vision
+
+A new contributor or coding agent should be able to open a checkout and answer three questions. What outcome are we working toward? What can I do next? How will someone verify the result?
+
+Docbokki keeps those answers in the same Git history as the code. A maintainer can review a change in Markdown. An agent can read the same records through the CLI, follow their links and cite the evidence behind a claim. Neither reader should need the previous conversation to continue the work.
+
+## What a handoff should look like
+
+Imagine a team adding CSV export to a reporting tool.
+
+1. A maintainer sets a goal of making reports useful outside the app. The first milestone covers exports that customers can import into their accounting system.
+2. A contributor defines the feature. Exported rows must respect the active filters and include column headings. A decision explains why the importer requires CSV. A design describes how to stream rows.
+3. An agent picks up the task of testing filtered exports. It follows the feature links, adds a regression test and records the commit, file, command and result.
+4. A second contributor sees that the filter test passed but column headings still need verification. They can pick up that work without asking the agent to reconstruct its session.
+5. A reviewer inspects the evidence and decides whether to accept the feature. The milestone view reflects that decision.
+
+The [README walkthrough](../README.md#quickstart) covers the feature and design today. The planning, task and progress steps describe the proposed product.
+
+## What belongs in the repository
+
+Keep the reasons for a change, its intended outcome, the next verifiable action and the evidence that survives a handoff. Use existing issue trackers for discussion, notifications, staffing and scheduling. A small change can go straight from a feature to evidence. Teams should be able to adopt planning and tasks independently.
+
+The same work should be understandable from a local checkout without a hosted service. A branch tells you what its authors recorded. Teams that need exclusive task ownership across clones must coordinate through a shared system.
+
+## Proposed sequence
+
+These are planning targets. Each step has a test that can change what we build next.
+
+| Target | Capability | Test in docbokki’s own repository |
+| --- | --- | --- |
+| 0.4 | Roadmaps and milestones | A maintainer can move an outcome from Next to Now and see which features still need acceptance. |
+| 0.5 | Tasks and dependencies | A fresh session can resume unfinished work, explain a blocker and verify a completed task. |
+| 0.6 | Search, backlinks and guides | Starting with “TestPyPI”, a reader can find the release procedure and the features that depend on it. |
+| 0.7 | Agent context | An agent can explain the scope of a change and cite the relevant decisions before editing code. |
+| 0.8 | Change impact | A reviewer can see which records cite a changed file and decide which need revision. |
+| 0.9 | Visualization | A reader can follow a milestone through its features to evidence and back to the source records. |
+| 1.0 | Compatibility | A project can upgrade without losing IDs, links, history or review receipts. |
+
+Start by planning one real docbokki milestone. If maintaining its progress requires editing the same fact twice, revise the model before adding more record types.

@@ -26,6 +26,7 @@
 ## Decisions
 
 - [D-00001 Keep formal records in Git](decisions/D-00001-keep-formal-records-in-git.md "D-00001") — proposed
+- [D-00002 Choose between records and generated views](decisions/D-00002-records-and-views.md "D-00002") — proposed
 
 ## Terms
 
