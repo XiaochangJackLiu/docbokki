@@ -3,8 +3,10 @@ schema: 3
 uid: DS-00001
 type: design
 slug: roadmap-records
-state: draft
-approval: null
+state: active
+approval:
+  commit: aa206b7212897913f0474fcf699b98b382dd3c06d8283921c5ac02e26228a857
+  blob: 73037e33703a1a55d29efa4cffdddd99e01f0db173e2f3549bcae88252d1e046
 ---
 
 # Roadmap records and primary selection
