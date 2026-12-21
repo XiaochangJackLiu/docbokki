@@ -23,12 +23,14 @@ from .documents import (
 from .git import git, parent_revisions
 from .project import verify_relocation, verify_relocation_merge
 
+REVISIONED = ("architecture", "design", "roadmap")
 DRAFT = {
     "feature": "planned",
     "decision": "proposed",
     "term": "draft",
     "architecture": "draft",
     "design": "draft",
+    "roadmap": "draft",
 }
 
 
@@ -136,11 +138,7 @@ def preserve_approval(root, uid, entry, current, parents=()):
     if not protected(old):
         return
     require(current is not None, f"{uid}: approved ID cannot be removed or renumbered")
-    if (
-        old["type"] in ("architecture", "design")
-        and old["state"] == "active"
-        and current["state"] == "draft"
-    ):
+    if old["type"] in REVISIONED and old["state"] == "active" and current["state"] == "draft":
         require(
             current == dict(old, state="draft", approval=None),
             f"{uid}: commit the reopened revision before editing",
@@ -249,7 +247,7 @@ def history(root, tip):
                     uid in tree and tree[uid].ever_reviewed for tree in trees
                 )
                 prior_reviews = set()
-                if record["type"] in ("architecture", "design"):
+                if record["type"] in REVISIONED:
                     for tree in trees:
                         if uid in tree:
                             previous = tree[uid]
