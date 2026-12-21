@@ -32,6 +32,12 @@ A short checklist can stay in a Feature. A project vision can stay in an ordinar
 
 Derive milestone counts, task availability, backlinks, search results and diagrams. A rendered roadmap combines authored priorities with those derived results. Regenerating it must leave the authored priorities intact. Keep release publication in the existing [release workflow](../features/F-00013/F-00013-release-automation.md "F-00013"). A milestone can span releases.
 
+## Agreed planning rules
+
+1. **Support multiple Roadmaps with one primary.** A maintainer may need a product plan and an integration plan. A shared default lets a person and an agent start from the same priorities while each plan keeps its own ordering.
+2. **Allow many-to-many membership between Milestones and Features.** A shared capability can serve more than one outcome. Link the same Feature from each Milestone so its evidence and acceptance have a single source.
+3. **Calculate progress automatically and require human confirmation to complete a Milestone.** Feature acceptance answers whether the listed scope passed review. A maintainer must also judge whether that scope achieved the delivery goal. A full progress count alone cannot close the Milestone.
+
 ## Alternatives and costs
 
 - **Put all work in Feature checklists.** This is easy to start, but a checklist item lacks a stable target for dependencies and evidence when work changes hands.

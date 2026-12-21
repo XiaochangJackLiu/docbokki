@@ -25,7 +25,15 @@ The Feature connects the reason for a change to its execution. A project can con
 
 The existing Architecture, Design, Decision and Term records supply context across these relationships. Preserve the current reciprocal links between standalone Designs and Features. For new relationships, the source in the table stores the link. Compute the reverse lookup so a new Task or Milestone can refer to an accepted Feature without editing its reviewed bytes.
 
-A milestone can include many Features. Count each Feature once per milestone. A milestone can appear in several plans, but only once in a given plan. A Task can depend on work in another Feature. Reject missing targets, wrong target types, duplicate membership and dependency cycles. Apply cycle detection to Task prerequisites only. Ordinary references may point in both directions.
+A Task can depend on work in another Feature. Reject missing targets, wrong target types and dependency cycles. Apply cycle detection to Task prerequisites only. Ordinary references may point in both directions.
+
+## Roadmaps and shared scope
+
+A project can maintain several Roadmaps. People and agents see the primary Roadmap by default and can select any other plan by ID. Switching the primary changes the default view while preserving all priorities, memberships and review history.
+
+Store the primary Roadmap ID once at project level. The proposed default is to select the first active Roadmap. While any Roadmap is active, exactly one active Roadmap must be primary. Retiring the primary requires choosing a successor in the same change if another active plan remains. With no active plans, show the available drafts and retired plans without choosing a default. Existing projects need no planning records.
+
+A Milestone may appear once in each of several Roadmaps. Each Roadmap owns its own ordering. A Milestone can include many Features, and a Feature can contribute to several Milestones. Store membership on each Milestone and reject duplicate Feature IDs within it. Count a shared Feature once in each participating Milestone. For a count of distinct Features across a plan, take the union of their IDs.
 
 ## What readers see
 
@@ -36,15 +44,24 @@ The [record and view decision](../decisions/D-00002-records-and-views.md "D-0000
 ## Progress and review
 
 - A Roadmap can move from draft to active to retired. Changing priority moves a milestone link within the plan. It leaves delivery status alone.
-- A Milestone moves from planned to active. Count accepted Features against total scope. An empty milestone has no scope. A nonempty milestone with every Feature accepted is ready for a maintainer to review. Closing it records the decision against the reviewed scope. Later replanning must preserve that history.
+- A Milestone moves from planned to active to completed. Compute progress from accepted Features divided by total membership. An empty Milestone has no scope and cannot be completed. When every Feature in an active Milestone is accepted, show **ready for review** and keep its state active.
+- Only explicit confirmation by a human maintainer completes a Milestone. Recheck membership and acceptance against the reviewed revision before recording the decision. If the scope changed, require a fresh review. Preserve the completed scope and revision for later inspection.
 - A Task starts open. It is available if all prerequisites are done. A canceled prerequisite remains a blocker until someone revises the dependency. Record the reason and next step when pausing work. A failed check leaves work open or in progress. Finishing requires a verification result tied to a commit and file.
 - Completing every Task still leaves the Feature subject to its own [acceptance evidence](../terms/T-00001-acceptance-evidence.md#definition "T-00001") and exact-version review. Closing a Milestone never authorizes a package upload. The [release process](../features/F-00014/F-00014-version-bump-cd.md "F-00014") retains its own checks and approvals.
 
 ## Worked handoff
 
-A milestone contains two Features, CSV export and saved filters. Saved filters is accepted. CSV export is delivered and awaits review. The progress view shows **1 of 2 accepted**.
+The primary Product Roadmap places Reporting in Now. A second Roadmap for integrations places Accounting in Next. Reporting includes CSV export and Saved filters. Accounting includes the same CSV export Feature and Ledger import. Only Saved filters has been accepted.
 
-An agent verifies that exported rows match the filter. It records the tested revision, test file, command and result. Its handoff points to the remaining column-heading check. A second session follows the owning Feature to the streaming Design and reads the test result before continuing. Even after both checks pass, the count stays at **1 of 2**. Only acceptance of the CSV Feature changes it to **2 of 2**. The maintainer can now review the milestone goal.
+An agent verifies that exported rows match the filter. It records the tested revision, test file, command and result. A second session follows the Feature to the streaming Design and checks the column headings. Both tests pass. The Feature still awaits acceptance.
+
+| Event | Reporting | Accounting |
+| --- | --- | --- |
+| Both tests pass | 1 of 2 accepted, active | 0 of 2 accepted, active |
+| A reviewer accepts CSV export | 2 of 2 accepted, ready for review | 1 of 2 accepted, active |
+| A maintainer confirms Reporting | 2 of 2 accepted, completed | 1 of 2 accepted, active |
+
+The two Milestones cover three distinct Features. Making the integrations Roadmap primary changes which plan opens first. Neither count changes.
 
 ## Coordination across clones
 
@@ -52,4 +69,4 @@ Two agents starting from the same commit may both see a Task as available. An in
 
 ## First implementation boundary
 
-Start with Roadmap and Milestone membership, validation and read-only progress. Exercise the example above in two clean clones, then change only a priority and confirm the count stays fixed. Check that an existing five-type register still validates without rewriting records or invalidating receipts. Task coordination, Guide review and external integrations can follow independently.
+Start with primary selection, membership validation, calculated progress and explicit completion. Reproduce the table above in two clean clones. Reject a duplicate membership, a second primary and an attempt to confirm a stale scope. Check that an existing five-type register still validates without rewriting records or invalidating receipts. Task coordination, Guide review and external integrations can follow independently.
