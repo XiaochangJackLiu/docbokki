@@ -6,6 +6,7 @@
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft
+- [A-00003 Project knowledge and execution](architecture/A-00003-knowledge-and-execution.md "A-00003") — draft
 
 ## Features
 

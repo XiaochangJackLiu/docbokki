@@ -19,7 +19,7 @@ Give a concept its own record when it needs a stable link, contains an independe
 
 ## Apply the rule
 
-Keep the five existing types. Introduce these four candidates in stages. The prefixes and states are proposals for future work.
+Keep the five existing types. Introduce these four candidates in stages. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes below are provisional.
 
 | Candidate | What an author records | What warrants a separate identity |
 | --- | --- | --- |

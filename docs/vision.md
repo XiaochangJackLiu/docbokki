@@ -4,6 +4,8 @@ A new contributor or coding agent should be able to open a checkout and answer t
 
 Docbokki keeps those answers in the same Git history as the code. A maintainer can review a change in Markdown. An agent can read the same records through the CLI, follow their links and cite the evidence behind a claim. Neither reader should need the previous conversation to continue the work.
 
+See the [proposed architecture](architecture/A-00003-knowledge-and-execution.md "A-00003") for how records connect and the [design decision](decisions/D-00002-records-and-views.md "D-00002") for which concepts need IDs.
+
 ## What a handoff should look like
 
 Imagine a team adding CSV export to a reporting tool.
