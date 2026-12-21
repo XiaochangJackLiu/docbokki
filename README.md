@@ -13,9 +13,19 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-## Quickstart
+## Five document types
 
-Docbokki is a CLI and an optional agent skill. It gives features, designs, decisions, architecture documents and terms stable IDs. Each record is a Markdown file you can review in a pull request.
+Docbokki is a CLI and an optional agent skill. Each document is a Markdown file with a stable ID, so you can link related records and review them in a pull request.
+
+| Type | Question it answers | Example from a CSV export |
+| --- | --- | --- |
+| Architecture (`A`) | How do the parts of the system fit together? | The reporting service reads data and sends it to an export worker. |
+| Feature (`F`) | What should users be able to do? | Download a report as a CSV file with column headings. |
+| Design (`DS`) | How will we implement a feature? | Write one row at a time to limit memory use. |
+| Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
+| Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
+
+## Quickstart
 
 Try it by documenting a CSV export feature and linking it to a design. Start at the root of **your own Git repository** with full history. You’ll need [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
