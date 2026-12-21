@@ -62,6 +62,10 @@ jobs:
         if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
         shell: pwsh
         run: uv run --locked python tests/architecture.py
+      - name: Windows Roadmap planning and reviews
+        if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
+        shell: pwsh
+        run: uv run --locked python tests/roadmap.py
       - name: Windows register relocation and historical approvals
         if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
         shell: pwsh

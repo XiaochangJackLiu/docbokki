@@ -12,18 +12,20 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-PREFIX = {"feature": "F", "decision": "D", "term": "T", "architecture": "A", "design": "DS"}
+PREFIX = {"feature": "F", "decision": "D", "term": "T", "architecture": "A", "design": "DS", "roadmap": "R"}
 FOLDERS = {
     "feature": "features",
     "decision": "decisions",
     "term": "terms",
     "architecture": "architecture",
     "design": "design",
+    "roadmap": "roadmaps",
 }
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
-UID = re.compile(r"(?:DS|[FDTA])-(?!00000)[0-9]{5}")
+UID = re.compile(r"(?:DS|[FDTAR])-(?!00000)[0-9]{5}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-BARE_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTA])-[0-9]{5}(?![A-Za-z0-9])")
+BARE_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTAR])-[0-9]{5}(?![A-Za-z0-9])")
+PRE_PLANNING_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTA])-[0-9]{5}(?![A-Za-z0-9])")
 FRONT_FIELDS = (
     "schema",
     "uid",
@@ -54,7 +56,7 @@ DOCS = Path("docs")
 
 def formal_name(name):
     # Reserve the new namespaces even when the numeric suffix is malformed.
-    return UID.match(name) is not None or re.match(r"(?:A|DS)-[0-9]", name) is not None
+    return UID.match(name) is not None or re.match(r"(?:A|DS|R)-[0-9]", name) is not None
 
 
 def kind_of(uid):
@@ -240,7 +242,14 @@ def link_label(title):
 def add_reference(source, target):
     label = link_label(target["title"])
     href = href_for(source, target)
-    source["text"] += f'\n\n- [{label}]({href} "{target["uid"]}")'
+    link = f'[{label}]({href} "{target["uid"]}")'
+    if source["type"] == "roadmap":
+        # Context belongs in the introduction. Appending it would create a Later outcome.
+        lines = source["text"].split("\n")
+        lines.insert(headings(source["text"])[0][0], f"See {link}.\n")
+        source["text"] = "\n".join(lines)
+    else:
+        source["text"] += f"\n\n- {link}"
     source["links"] = document_ids(source)
 
 
@@ -267,13 +276,15 @@ def validate_design_links(index):
 
 
 def validate_links(record, index, links, plain, check_local_file, register):
+    # In five-type registers R-numbers in ordinary prose predate the Roadmap namespace.
+    bare_id = BARE_ID if any(uid.startswith("R-") for uid in index) else PRE_PLANNING_ID
     for value in plain:
-        for match in BARE_ID.finditer(value):
+        for match in bare_id.finditer(value):
             require(match.group() == record["uid"], f"link the document mentioned as {match.group()}")
     for link in links:
         dest = urlsplit(link.href)
         require(
-            all(match == link.target for match in BARE_ID.findall(link.label)),
+            all(match == link.target for match in bare_id.findall(link.label)),
             "link label and stable target ID disagree",
         )
         if UID.fullmatch(link.target):
@@ -284,12 +295,12 @@ def validate_links(record, index, links, plain, check_local_file, register):
             target = index[link.target]
             require(link.href == href_for(record, target), f"wrong path or fragment for {link.target}")
             require(
-                link.label.strip() and not BARE_ID.fullmatch(link.label.strip()),
+                link.label.strip() and not bare_id.fullmatch(link.label.strip()),
                 f"use a readable title or term for {link.target}",
             )
             continue
         require(
-            not BARE_ID.search(unquote(dest.path)),
+            not bare_id.search(unquote(dest.path)),
             "formal Markdown link requires its typed ID as link title",
         )
         if dest.scheme:

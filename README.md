@@ -13,7 +13,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-## Five document types
+## Five document types in 0.3.3
 
 Docbokki is a CLI and an optional agent skill. Each document is a Markdown file with a stable ID, so you can link related records and review them in a pull request.
 
@@ -24,6 +24,8 @@ Docbokki is a CLI and an optional agent skill. Each document is a Markdown file 
 | Design (`DS`) | How will we implement a feature? | Write one row at a time to limit memory use. |
 | Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
 | Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
+
+The development CLI adds a sixth type, [Roadmap](#try-roadmaps-in-a-development-checkout), for ordering outcomes across several plans.
 
 ## Quickstart
 
@@ -139,6 +141,44 @@ uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
 ```
 
 The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.
+
+## Try Roadmaps in a development checkout
+
+Roadmaps are available from this branch. The published 0.3.3 CLI cannot validate a planning register. Try the development CLI in a disposable Git repository first. From the root of the docbokki checkout, run the following in a POSIX shell.
+
+```sh
+uv sync --locked
+export PATH="$PWD/.venv/bin:$PATH"
+cd "$(mktemp -d)"
+git init
+docbokki init
+docbokki init --planning --dry-run
+docbokki init --planning
+docbokki new roadmap --title Product --text "Help teams plan a release."
+docbokki roadmap R-00001
+```
+
+Open `docs/roadmaps/R-00001-product.md` and add a bullet under **Now**, such as `- Choose the reports to export.` Put lower priorities under **Next** and **Later**, or leave those sections empty. Then commit the draft and read it in full.
+
+```sh
+docbokki check
+git add docs
+git commit -m "Draft the product roadmap"
+docbokki show R-00001
+```
+
+If you approve the committed text, activate it. The first active plan becomes the primary.
+
+```sh
+docbokki state R-00001 active --reviewed HEAD
+docbokki roadmap
+docbokki roadmap --json
+git add docs
+docbokki check --staged
+git commit -m "Activate the product roadmap"
+```
+
+Read the [Roadmap guide](.agents/skills/docbokki/references/records.md#roadmaps-in-the-development-cli) to switch plans or revise priorities. Ordinary `init` keeps the five-type register format.
 
 ## License
 
