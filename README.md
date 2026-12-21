@@ -1,10 +1,19 @@
-# docbokki
+<p align="center">
+  <img src="assets/brand/docbokki-icon.png" width="200" alt="A bowl of tteokbokki with three documents marked accepted, pending and LGTM">
+</p>
 
-<img src="assets/brand/docbokki-icon.png" width="200" alt="Three pieces of tteokbokki labeled accepted, pending, and LGTM.">
+<h1 align="center">docbokki</h1>
 
-A Python CLI and Agent Skill for keeping architecture, features, designs, decisions and terminology in Git. Open a record to read the prose, follow a term to its definition, or inspect the commit and file behind an acceptance result. The name is a play on *tteokbokki*.
+<p align="center">Keep project decisions, designs and verification results in Git alongside your code.</p>
 
-See the [changelog](CHANGELOG.md) for user-visible changes by version.
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/index.md">Example project</a> ·
+  <a href=".agents/skills/docbokki/references/records.md">Record guide</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+## Quickstart
 
 ## Install the CLI
 
