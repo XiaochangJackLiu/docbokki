@@ -5,7 +5,7 @@
 
 ## Roadmaps
 
-- [R-00001 Product](roadmaps/R-00001-product.md "R-00001") — draft
+- [R-00001 Product](roadmaps/R-00001-product.md "R-00001") — active (primary)
 
 ## Architecture
 
