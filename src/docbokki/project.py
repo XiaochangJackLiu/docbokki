@@ -44,6 +44,7 @@ LF_RULES = (
 design/DS-*-*.md text eol=lf
 """
 )
+MILESTONE_RULE = b"milestones/M-*-*.md text eol=lf\n"
 ROADMAP_RULE = b"roadmaps/R-*-*.md text eol=lf\n"
 PLANNING = b"register_version = 3\n"
 KINDS = tuple(FOLDERS.values())
@@ -128,7 +129,7 @@ def discover(root, *, tree=None, initializing=False, incoming=False):
 
 def render_index(records, register=LEGACY, primary=None):
     lines = [INDEX_HEADER, ""]
-    for kind in ("roadmap", "architecture", "feature", "design", "decision", "term"):
+    for kind in ("roadmap", "milestone", "architecture", "feature", "design", "decision", "term"):
         group = [r for _, r in sorted(records.items()) if r["type"] == kind]
         if register == DOCS and group:
             lines.extend(["## Architecture" if kind == "architecture" else f"## {kind.title()}s", ""])
@@ -158,8 +159,8 @@ def planning_selection(files, records, register):
     config = files.get(register / CONFIG, b"")
     if register != DOCS or config == DOCS_SETTINGS:
         require(
-            not any(r["type"] == "roadmap" for r in records.values()),
-            "Roadmaps require docbokki init --planning in a docs/ register",
+            not any(r["type"] in ("roadmap", "milestone") for r in records.values()),
+            "Roadmaps and Milestones require docbokki init --planning in a docs/ register",
         )
         return False, None
     match = re.fullmatch(PLANNING + rb'(?:primary_roadmap = "(R-[0-9]{5})"\n)?', config)
@@ -199,10 +200,14 @@ def read_scaffold(root, register):
     return files
 
 
-def has_lf_rules(data, *, extended=True, planning=False):
+def has_lf_rules(data, *, extended=True, planning=False, milestones=False):
     rules = [
         line.strip() for line in data.splitlines() if line.strip() and not line.lstrip().startswith(b"#")
     ]
+    if rules and rules[-1] == MILESTONE_RULE.strip():
+        rules.pop()
+    elif milestones:
+        return False
     if rules and rules[-1] == ROADMAP_RULE.strip():
         rules.pop()
     elif planning:
@@ -235,6 +240,7 @@ def validate_scaffold(files, records, register):
                 and has_lf_rules(
                     current,
                     planning=planning,
+                    milestones=any(r["type"] == "milestone" for r in records.values()),
                     extended=planning
                     or any(r["type"] in ("architecture", "design") for r in records.values()),
                 ),

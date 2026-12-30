@@ -108,8 +108,8 @@ def drafts(repo, tmp):
         ("- Resume a task.", "- First\n  - Child", "flat bullet"),
         ("- Resume a task.", "- ", "flat bullet"),
         ("- Resume a task.", "- First\n\n* Second", "flat bullet"),
-        ("Resume", "M-00001", "Milestone"),
-        ("Resume", '[Release](../milestones/M-00001-release.md "M-00001")', "Milestone"),
+        ("Resume", "M-00001", "link the document"),
+        ("Resume", '[Release](../milestones/M-00001-release.md "M-00001")', "unknown or self"),
         ("Resume", '[Missing](x "F-00099")', "unknown or self"),
     ]
     before = snapshot(repo)

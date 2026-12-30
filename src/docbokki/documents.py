@@ -12,7 +12,15 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-PREFIX = {"feature": "F", "decision": "D", "term": "T", "architecture": "A", "design": "DS", "roadmap": "R"}
+PREFIX = {
+    "feature": "F",
+    "decision": "D",
+    "term": "T",
+    "architecture": "A",
+    "design": "DS",
+    "roadmap": "R",
+    "milestone": "M",
+}
 FOLDERS = {
     "feature": "features",
     "decision": "decisions",
@@ -20,12 +28,12 @@ FOLDERS = {
     "architecture": "architecture",
     "design": "design",
     "roadmap": "roadmaps",
+    "milestone": "milestones",
 }
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
-UID = re.compile(r"(?:DS|[FDTAR])-(?!00000)[0-9]{5}")
+UID = re.compile(r"(?:DS|[FDTARM])-(?!00000)[0-9]{5}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-BARE_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTAR])-[0-9]{5}(?![A-Za-z0-9])")
-PRE_PLANNING_ID = re.compile(r"(?<![A-Za-z0-9])(?:DS|[FDTA])-[0-9]{5}(?![A-Za-z0-9])")
+MILESTONE_ID = re.compile(r"M-[0-9]{5}")
 FRONT_FIELDS = (
     "schema",
     "uid",
@@ -56,7 +64,7 @@ DOCS = Path("docs")
 
 def formal_name(name):
     # Reserve the new namespaces even when the numeric suffix is malformed.
-    return UID.match(name) is not None or re.match(r"(?:A|DS|R)-[0-9]", name) is not None
+    return UID.match(name) is not None or re.match(r"(?:A|DS|R|M)-[0-9]", name) is not None
 
 
 def kind_of(uid):
@@ -239,7 +247,7 @@ def link_label(title):
     return re.sub(r"([\\\[\]*_`<>])", r"\\\1", title)
 
 
-def add_reference(source, target):
+def add_reference(source, target, *, bullet="-"):
     label = link_label(target["title"])
     href = href_for(source, target)
     link = f'[{label}]({href} "{target["uid"]}")'
@@ -249,7 +257,7 @@ def add_reference(source, target):
         lines.insert(headings(source["text"])[0][0], f"See {link}.\n")
         source["text"] = "\n".join(lines)
     else:
-        source["text"] += f"\n\n- {link}"
+        source["text"] += f"\n\n{bullet} {link}"
     source["links"] = document_ids(source)
 
 
@@ -276,8 +284,11 @@ def validate_design_links(index):
 
 
 def validate_links(record, index, links, plain, check_local_file, register):
-    # In five-type registers R-numbers in ordinary prose predate the Roadmap namespace.
-    bare_id = BARE_ID if any(uid.startswith("R-") for uid in index) else PRE_PLANNING_ID
+    # Reserve planning IDs only in registers that use their namespaces.
+    extra = "R" if any(uid.startswith("R-") for uid in index) else ""
+    if record["type"] in ("roadmap", "milestone") or any(uid.startswith("M-") for uid in index):
+        extra += "M"
+    bare_id = re.compile(rf"(?<![A-Za-z0-9])(?:DS|[FDTA{extra}])-[0-9]{{5}}(?![A-Za-z0-9])")
     for value in plain:
         for match in bare_id.finditer(value):
             require(match.group() == record["uid"], f"link the document mentioned as {match.group()}")

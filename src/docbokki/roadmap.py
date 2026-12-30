@@ -1,16 +1,13 @@
 """Read ordered Roadmap outcomes and maintain the single active default."""
 
 import json
-import re
-from urllib.parse import unquote
 
 from markdown_it.tree import SyntaxTreeNode
 
-from .documents import DOCS, MD, location, references, require
-from .git import git, head
+from . import milestone
+from .documents import MD, MILESTONE_ID, references, require
 
 PRIORITIES = ("Now", "Next", "Later")
-MILESTONE = re.compile(r"(?<![A-Za-z0-9])M-[0-9]{5}(?![A-Za-z0-9])")
 
 
 def empty_plan(introduction):
@@ -18,13 +15,10 @@ def empty_plan(introduction):
 
 
 def sections(text):
-    links, plain = references(text)
-    mentions = [
-        *plain,
-        *(value for link in links for value in (link.label, link.target, unquote(link.href))),
-    ]
-    require(not any(MILESTONE.search(s) for s in mentions), "Milestone references are not supported yet")
-
+    links, _ = references(text)
+    targets = [link.target for link in links if MILESTONE_ID.fullmatch(link.target)]
+    require(len(set(targets)) == len(targets), "duplicate Milestone in Roadmap")
+    bound = []
     blocks = SyntaxTreeNode(MD.parse(text)).children
     headings = [i for i, block in enumerate(blocks) if block.type == "heading"]
     require(
@@ -42,10 +36,23 @@ def sections(text):
             require(len(body) == 1 and body[0].type == "bullet_list", message)
             for item in body[0].children:
                 require(len(item.children) == 1 and item.children[0].type == "paragraph", message)
-                content = item.children[0].children[0].content
+                inline = item.children[0].children[0]
+                content = inline.content
                 require(content.strip(), message)
-                outcomes.append({"text": content, "milestone_id": None})
+                first = inline.children[0]
+                target = first.attrGet("title") if first.type == "link" else None
+                if target and MILESTONE_ID.fullmatch(target):
+                    bound.append(target)
+                    content = "".join(
+                        " " if t.type in ("softbreak", "hardbreak") else t.content
+                        for t in inline.walk()
+                        if t.type in ("text", "code_inline", "softbreak", "hardbreak", "image")
+                    )
+                else:
+                    target = None
+                outcomes.append({"text": content, "milestone_id": target})
         result.append({"name": name, "outcomes": outcomes})
+    require(bound == targets, "place one bound Milestone link at the start of each linked outcome")
     return result
 
 
@@ -65,28 +72,32 @@ def after_transition(records, primary, replacement):
 
 def display(root, records, primary, uid, as_json):
     selected = uid if uid is not None else primary
-    plans = [
-        dict(id=key, title=r["title"], state=r["state"], path=location(r, DOCS).as_posix())
-        for key, r in sorted(records.items())
-        if r["type"] == "roadmap"
-    ]
+    plans = [milestone.summary(r) for _, r in sorted(records.items()) if r["type"] == "roadmap"]
     plan = next((p for p in plans if p["id"] == selected), None)
     require(selected is None or plan, f"unknown Roadmap {selected}")
     priorities = sections(records[selected]["text"]) if plan else []
-    revision = head(root)
-    dirty = bool(git(root, "status", "--porcelain", "--untracked-files=all", "--", "docs"))
+    view = dict(
+        primary_id=primary,
+        selected_id=selected,
+        plans=plans,
+        sections=priorities,
+        **milestone.checkout(root),
+    )
+    members = {}
+    linked = False
+    for section in priorities:
+        for outcome in section["outcomes"]:
+            if target := outcome["milestone_id"]:
+                linked = True
+                goal = milestone.projection(records[target], records)
+                outcome["milestone"] = goal
+                members.update(dict.fromkeys(f["id"] for f in goal["features"]))
+    if linked:
+        view["progress"] = milestone.progress(members, records)
     if as_json:
-        view = dict(
-            primary_id=primary,
-            selected_id=selected,
-            plans=plans,
-            sections=priorities,
-            revision=revision,
-            dirty=dirty,
-        )
         print(json.dumps(view, indent=2, ensure_ascii=False))
         return
-    print(f"Revision {revision or '(uncommitted)'}" + (" (local changes)" if dirty else ""))
+    print(f"Revision {view['revision'] or '(uncommitted)'}" + (" (local changes)" if view["dirty"] else ""))
     if not plan:
         print(
             "No active Roadmap. Use docbokki new roadmap --title TITLE --text INTRO or activate a "
@@ -94,7 +105,14 @@ def display(root, records, primary, uid, as_json):
         )
     for p in [plan] if plan else plans:
         print(f"{p['id']} {p['title']} ({p['state']})  {p['path']}")
+    if "progress" in view:
+        counts = view["progress"]
+        print(f"{counts['accepted']} of {counts['total']} distinct Features accepted")
     for section in priorities:
         print(f"\n## {section['name']}")
         for outcome in section["outcomes"]:
             print(f"- {outcome['text']}")
+            if goal := outcome.get("milestone"):
+                print(f"  {goal['id']} {milestone.status(goal)}  {goal['path']}")
+                if goal["outstanding_ids"]:
+                    print("  Awaiting acceptance: " + ", ".join(goal["outstanding_ids"]))
