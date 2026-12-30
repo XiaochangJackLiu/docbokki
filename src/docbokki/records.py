@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import roadmap
+from . import milestone, roadmap
 from .documents import (
     DOCS,
     FOLDERS,
@@ -18,6 +18,7 @@ from .documents import (
     UID,
     add_reference,
     decode,
+    derived_ids,
     document_ids,
     encoded,
     filename,
@@ -51,6 +52,7 @@ from .project import (
     ATTRIBUTES,
     CONFIG,
     INDEX,
+    MILESTONE_RULE,
     PLANNING,
     discover,
     has_lf_rules,
@@ -76,6 +78,7 @@ STATES = {
         "accepted": (),
     },
     "architecture": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
+    "milestone": {"planned": ("active",), "active": ("completed",), "completed": ()},
     "roadmap": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
     "design": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
     "decision": {
@@ -245,11 +248,22 @@ def validate(root, record, index, register, *, staged_file=None):
         return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
 
     if kind == "roadmap":
+        require(
+            not any(target.startswith("M-") for target in derived_ids(record["title"])),
+            "place Milestone links in Roadmap outcomes",
+        )
         roadmap.sections(record["text"])
+    if kind == "milestone":
+        milestone.parse(record)
     validate_references(record, index, staged_file or local_file, register)
     state = record["state"]
     require(isinstance(state, str) and state in STATES[kind], "invalid state")
     validate_approval(root, record, register)
+    if kind == "milestone" and state == "completed":
+        reviewed = history(root, record["approval"]["commit"])
+        milestone.verify_completion(
+            record, index, reviewed, lambda feature: git_blob(root, encoded(feature))
+        )
     if kind != "feature":
         return
     prs = record["pull_requests"]
@@ -275,6 +289,7 @@ REVIEW_FROM = {
     "architecture": "draft",
     "design": "draft",
     "roadmap": "draft",
+    "milestone": "active",
 }
 REVIEWED_STATES = {
     "feature": {"accepted"},
@@ -283,6 +298,7 @@ REVIEWED_STATES = {
     "architecture": {"active", "retired"},
     "design": {"active", "retired"},
     "roadmap": {"active", "retired"},
+    "milestone": {"completed"},
 }
 
 
@@ -377,6 +393,9 @@ def parse_args():
     plan.add_argument("uid", nargs="?", metavar="ID|primary")
     plan.add_argument("selection", nargs="?", metavar="ID")
     plan.add_argument("--json", action="store_true", help="show ordered outcomes and Git revision")
+    goal = cmds.add_parser("milestone", help="inspect scope, accepted Features and readiness")
+    goal.add_argument("uid")
+    goal.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -384,7 +403,7 @@ def parse_args():
         metavar="ID",
         action="append",
         default=[],
-        help="affected Feature, repeat for shared Designs",
+        help="affected Feature for a Design or member of a Milestone, repeatable",
     )
     new.add_argument("--title", required=True)
     new.add_argument("--slug", help="immutable short name, e.g. offline-install")
@@ -436,6 +455,9 @@ def parse_args():
 
 
 def add_open_link(source, target):
+    if source["type"] == "milestone":
+        milestone.add_member(source, target)
+        return
     if target["uid"] in source["links"]:
         return
     require(
@@ -486,7 +508,7 @@ def change(root, args, record, ours, index, register):
         record["state"] = args.target
     elif args.action == "edit":
         require(
-            state == next(iter(STATES[kind])) or (kind, state) == ("feature", "active"),
+            state == next(iter(STATES[kind])) or (kind in ("feature", "milestone") and state == "active"),
             f"content is closed in {state}",
         )
         require(args.title is not None or args.text is not None, "supply --title or --text")
@@ -496,13 +518,15 @@ def change(root, args, record, ours, index, register):
     else:
         if args.action == "link" and not PR.fullmatch(args.target):
             require(
-                state == DRAFT[kind] or (kind == "feature" and state in ("active", "delivered")),
+                state == DRAFT[kind]
+                or (kind == "milestone" and state == "active")
+                or (kind == "feature" and state in ("active", "delivered")),
                 "expected an open source document",
             )
             if kind == "roadmap":
                 require(
-                    not roadmap.MILESTONE.fullmatch(args.target),
-                    "Milestone references are not supported yet",
+                    not args.target.startswith("M-"),
+                    "Place a bound Milestone link at the start of an outcome with edit --body-file",
                 )
             require(
                 args.target in index and args.target != record["uid"],
@@ -602,6 +626,13 @@ def publish(root, register, scaffold, index, changes, primary):
         proposed = {listing: render_index(index, register, primary)}
         if register == DOCS and scaffold[config].startswith(PLANNING):
             proposed[config] = planning_config(primary)
+            attr = register / ATTRIBUTES
+            if any(r["type"] == "milestone" for r in index.values()) and not has_lf_rules(
+                scaffold[attr], planning=True, milestones=True
+            ):
+                proposed[attr] = (
+                    scaffold[attr] + (b"" if scaffold[attr].endswith(b"\n") else b"\n") + MILESTONE_RULE
+                )
         validate_scaffold(scaffold | proposed, index, register)
         for path, data in proposed.items():
             if data != scaffold[path]:
@@ -677,6 +708,9 @@ def main():
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
+        if args.action == "milestone":
+            milestone.display(root, index, args.uid, args.json)
+            return
         if args.action == "roadmap":
             if args.uid == "primary":
                 require(args.selection and not args.json, "usage: docbokki roadmap primary ID")
@@ -713,7 +747,15 @@ def main():
                     has_lf_rules(scaffold[register / ATTRIBUTES]),
                     "append the scoped Architecture and Design LF rules to docs/.gitattributes",
                 )
-            if args.type == "design":
+            if args.type == "milestone":
+                require(planning, "Milestones require docbokki init --planning in a docs/ register")
+                require(
+                    all(f in index and index[f]["type"] == "feature" for f in args.feature),
+                    "Milestone scope requires a registered Feature",
+                )
+                if not args.body_file:
+                    args.text = args.text.rstrip() + "\n\n## Scope"
+            elif args.type == "design":
                 require(
                     args.feature
                     and all(f in index and index[f]["type"] == "feature" for f in args.feature),
@@ -724,7 +766,7 @@ def main():
                     "cannot change an accepted Feature",
                 )
             else:
-                require(not args.feature, "--feature applies only to a Design")
+                require(not args.feature, "--feature applies only to a Design or Milestone")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
             record = dict(
@@ -759,7 +801,11 @@ def main():
         record["links"] = document_ids(record)
         index[record["uid"]] = record
         changed = {record["uid"]}
-        if creating and record["type"] == "design":
+        if creating and record["type"] == "milestone":
+            for feature in args.feature:
+                add_open_link(record, index[feature])
+            partners = []
+        elif creating and record["type"] == "design":
             for feature in args.feature:
                 add_open_link(record, index[feature])
             partners = [uid for uid in record["links"] if kind_of(uid) == "feature"]
@@ -789,7 +835,7 @@ def main():
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
         validate_design_links(index)
-        if creating and record["type"] == "roadmap":
+        if creating and record["type"] in ("roadmap", "milestone"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:

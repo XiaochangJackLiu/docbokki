@@ -30,6 +30,8 @@ For a new project, run `docbokki init --dry-run` and then `docbokki init` from t
 
 For planning work, check `docbokki init --help` for `--planning`. Only the development CLI supports [Roadmaps](references/records.md#roadmaps-in-the-development-cli). Read `docbokki roadmap --json` for the selected plan, ordered outcomes and checkout state. Enable planning only when the project has chosen to upgrade its register.
 
+For [Milestones](references/records.md#milestones-in-the-development-cli), check that the checkout supports `docbokki milestone --help`. Use `milestone ID --json` to identify outstanding Feature IDs. Report a fully accepted active scope as ready for review. Only record completion when a maintainer explicitly confirms the goal and reviewed commit.
+
 A GitHub pull request links a Feature to code review or delivery. The register stores its URL on the Feature.
 
 ## Work with records

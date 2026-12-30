@@ -31,6 +31,7 @@ DRAFT = {
     "architecture": "draft",
     "design": "draft",
     "roadmap": "draft",
+    "milestone": "planned",
 }
 
 
