@@ -25,7 +25,7 @@ Docbokki is a CLI and an optional agent skill. Each document is a Markdown file 
 | Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
 | Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
 
-The development CLI adds a sixth type, [Roadmap](#try-roadmaps-in-a-development-checkout), for ordering outcomes across several plans.
+The development CLI supports seven types. It adds [Roadmaps](#try-roadmaps-in-a-development-checkout) to order outcomes and [Milestones](#track-a-milestone) to track which Features still need acceptance.
 
 ## Quickstart
 
@@ -179,6 +179,26 @@ git commit -m "Activate the product roadmap"
 ```
 
 Read the [Roadmap guide](.agents/skills/docbokki/references/records.md#roadmaps-in-the-development-cli) to switch plans or revise priorities. Ordinary `init` keeps the five-type register format.
+
+## Track a Milestone
+
+Continue in the development checkout’s disposable repository. Give the Milestone a goal and link the Features it covers. Substitute the IDs printed by the CLI if yours differ.
+
+```sh
+docbokki new feature --title "Export reports" --text "Download a CSV with column headings."
+docbokki new feature --title "Save filters" --text "Reuse the same filters on the next export."
+docbokki new milestone --title Reporting --text "Export exactly the rows a user selected." --feature F-00001 --feature F-00002
+docbokki state M-00001 active
+docbokki milestone M-00001
+docbokki milestone M-00001 --json
+git add docs
+docbokki check --staged
+git commit -m "Define the reporting milestone"
+```
+
+The initial count is **0 of 2 accepted**. The count changes as each Feature passes review. At 2 of 2 the Milestone stays active and becomes **ready for review**. A maintainer checks that the result meets the goal before confirming completion against the reviewed commit.
+
+The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones-in-the-development-cli) shows how to link a Milestone from a Roadmap and confirm completion. Completing a Milestone never publishes a package.
 
 ## License
 

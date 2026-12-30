@@ -3,11 +3,18 @@ schema: 3
 uid: F-00016
 type: feature
 slug: milestones
-state: active
+state: delivered
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/15
-evidence: []
+evidence:
+- stage: delivery
+  commit: b8712a77a35bc236f99d591157d2dcb183dc4eb36f0c56393468386043693db0
+  path: src/docbokki/milestone.py
+- stage: acceptance
+  commit: b8712a77a35bc236f99d591157d2dcb183dc4eb36f0c56393468386043693db0
+  path: tests/milestone.py
+  command: sh tests/run.sh && uv run --locked python tests/native_ci.py darwin
 ---
 
 # Track shared Milestone scope and confirm completion
@@ -32,3 +39,13 @@ Start with the [Roadmap capability](../F-00015/F-00015-roadmaps.md "F-00015") an
 The Milestone owns scope. Roadmaps own priority. Features own acceptance. Task scheduling, assignments, release automation and new publishing permissions remain separate.
 
 - [Milestone membership, progress and completion](../../design/DS-00002-milestone-scope.md "DS-00002")
+
+## Verification notes
+
+### Delivery 1
+
+The CLI reads scope from Markdown, reports outstanding Features and verifies the reviewed goal and accepted Feature versions before recording completion.
+
+### Acceptance 2
+
+The full regression suite and native wheel checks passed locally on macOS with Python 3.13.18. Two plans shared a Milestone, shared scope counted once per plan and stale reviews failed. A clean clone reproduced the completed goal. In a separate temporary integration checkout the 0.4 example showed one of two Features accepted.
