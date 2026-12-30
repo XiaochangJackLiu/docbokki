@@ -3,8 +3,10 @@ schema: 3
 uid: F-00016
 type: feature
 slug: milestones
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: a89f1671ba1fcef4bee960c1f9d0f6ba585e8c1e729b507d316202f1c3ede33d
+  blob: fd3ed16a3677385a74aa9dcfb17cf10f24488546807b0b8991a79f181d4f1c45
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/15
 evidence:
