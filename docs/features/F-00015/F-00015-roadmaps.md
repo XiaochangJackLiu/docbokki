@@ -3,8 +3,10 @@ schema: 3
 uid: F-00015
 type: feature
 slug: roadmaps
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 394c6a1996bd85a569aa936aa21f5e4be1fa70f8c9c745fde113f296e6ad9fe4
+  blob: 8cde6749d818968c15a3fd4ad4cb5231a62c05c7a21af1001f69a5401a2638c3
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/13
 evidence:
