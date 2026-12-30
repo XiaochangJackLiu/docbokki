@@ -1,20 +1,26 @@
 ---
 name: docbokki
-description: Register and review Architecture, Features, Designs, Decisions and Terms as Markdown documents in Git. Use when a change needs stable document links, traceable implementation evidence, or exact-version approval.
+description: Register and review linked Markdown records in Git. Use for Architecture, Features, Designs, Decisions, Terms, acceptance evidence and exact-version approval. In planning-enabled projects, inspect Roadmap priorities and Milestone scope and readiness.
 license: MIT
 metadata:
   version: "0.3.3"
-compatibility: Requires Git with full history and docbokki 0.3.3 on PATH. Use CPython 3.13.5 or later in the 3.13 series.
+compatibility: Requires Git with full history and CPython 3.13.5 or later in the 3.13 series. Use docbokki 0.3.3 for five-type registers and a planning-capable CLI for register version 3.
 ---
 
-Use the installed `docbokki` command from the target Git worktree. Once 0.3.3 is published on PyPI, install the matching CLI and confirm its version:
+Run commands from the target Git worktree. In docbokki’s own repository, use `uv run --locked docbokki` in place of `docbokki` throughout this guide. The published 0.3.3 CLI cannot validate a version 3 register.
+
+For the five document types in the published release, install the matching CLI and confirm its version.
 
 ```sh
 uv tool install --python 3.13 'docbokki==0.3.3'
 docbokki --version
 ```
 
-Install this Skill separately by copying the entire `.agents/skills/docbokki/` directory from the [reviewed 0.3.3 source](https://github.com/XiaochangJackLiu/docbokki/tree/27f784009ebac6eed418eb91ae9dba4502dea990fb29821f7aa23c77e86b9ab7/.agents/skills/docbokki) into the target repository at the same path. Keep its references alongside this file. Check that the installed CLI is on the agent’s PATH and reports the version in the metadata above.
+To install the matching 0.3.3 skill for Codex in a consuming project, run the following from that project’s root. Keep the development skill in the docbokki checkout.
+
+```sh
+gh skill install XiaochangJackLiu/docbokki docbokki@v0.3.3 --allow-hidden-dirs --agent codex
+```
 
 For a new project, run `docbokki init --dry-run` and then `docbokki init` from the Git worktree root. Open `docs/index.md` for the generated document index and commit the three scaffold files. Existing `records/` registers keep their original paths and receipts. For a CRLF error in an existing register, follow the [LF checkout procedure](references/records.md#lf-checkouts-and-existing-registers). If initialization reports a conflict, inspect the named files before changing anything.
 
@@ -27,12 +33,20 @@ For a new project, run `docbokki init --dry-run` and then `docbokki init` from t
 | Design (DS) | Describe a concrete implementation solution. Every standalone Design lives in the global `design/` directory and links to one or more affected Features. |
 | Decision (D) | Explain why an option was selected, which alternatives were considered and the trade-offs. |
 | Term (T) | Define a canonical project term in its specific context. Link uses of the term to that definition. |
-
-For planning work, check `docbokki init --help` for `--planning`. Only the development CLI supports [Roadmaps](references/records.md#roadmaps-in-the-development-cli). Read `docbokki roadmap --json` for the selected plan, ordered outcomes and checkout state. Enable planning only when the project has chosen to upgrade its register.
-
-For [Milestones](references/records.md#milestones-in-the-development-cli), check that the checkout supports `docbokki milestone --help`. Use `milestone ID --json` to identify outstanding Feature IDs. Report a fully accepted active scope as ready for review. Only record completion when a maintainer explicitly confirms the goal and reviewed commit.
+| Roadmap (R, development CLI) | Order outcomes under Now, Next and Later. |
+| Milestone (M, development CLI) | Set a goal and list the Features that count toward it. |
 
 A GitHub pull request links a Feature to code review or delivery. The register stores its URL on the Feature.
+
+## Review a plan
+
+Check `docbokki init --help` for `--planning` and `docbokki milestone --help` for Milestone support. Enable planning only when the project has chosen to upgrade its register.
+
+1. Read `docbokki roadmap --json` for the selected [Roadmap](references/records.md#roadmaps-in-the-development-cli) and priorities. A plain outcome has no bound Milestone. Use `docbokki list` to find registered Milestones even when the Roadmap has no links to them.
+2. Run `docbokki milestone ID --json` for the [Milestone](references/records.md#milestones-in-the-development-cli). Check `revision` and `dirty` before reporting progress. Follow the member IDs with `docbokki show ID` to verify evidence and approval receipts.
+3. Report outstanding IDs from `outstanding_ids`. When `ready_for_review` is true, report that the goal awaits maintainer review. An empty scope cannot be ready. Only record completion after a maintainer explicitly confirms the goal and reviewed commit.
+
+In docbokki’s own checkout, try `uv run --locked docbokki milestone M-00001 --json` to inspect the 0.4 scope. Use the target project’s own IDs elsewhere.
 
 ## Work with records
 

@@ -115,7 +115,20 @@ In a new project, the final command prints `OK: 2 records`. Open `docs/index.md`
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
-Docbokki maintains its own [document index](docs/index.md). This repository uses register version 3. From a full clone, use `uv run --locked docbokki roadmap R-00001` to read the [Product roadmap](docs/roadmaps/R-00001-product.md) and `uv run --locked docbokki check` to validate the register. See the [runtime architecture](docs/architecture/A-00002-runtime.md) or follow the [first feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) to its decision and definition of acceptance evidence. The [record guide](.agents/skills/docbokki/references/records.md) covers links, approval of an exact revision and ID collisions across clones.
+### Inspect docbokki’s 0.4 plan
+
+Read the [Product roadmap](docs/roadmaps/R-00001-product.md) for priorities and the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) for the Features in scope. This repository uses register version 3. Run the checkout’s CLI from the root of a full clone.
+
+```sh
+uv run --locked docbokki roadmap
+uv run --locked docbokki milestone M-00001
+uv run --locked docbokki show F-00016
+uv run --locked docbokki check
+```
+
+The Milestone lists each Feature and its acceptance state. Use `show F-00016` to trace the Milestone implementation to its tests and approval receipt. For an agent, `uv run --locked docbokki milestone M-00001 --json` includes outstanding Feature IDs and whether the goal is ready for review. Completion requires a separate maintainer decision.
+
+Browse the [document index](docs/index.md) for the [runtime architecture](docs/architecture/A-00002-runtime.md) and [first Feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md). The [record guide](.agents/skills/docbokki/references/records.md) covers links, exact revision approval and ID collisions across clones.
 
 <details>
 <summary>Existing registers, initialization conflicts and Git history</summary>
