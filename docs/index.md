@@ -29,7 +29,7 @@
 ## Designs
 
 - [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — active
-- [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — draft
+- [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
 
 ## Decisions
 

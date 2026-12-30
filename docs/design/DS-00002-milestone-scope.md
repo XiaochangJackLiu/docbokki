@@ -3,8 +3,10 @@ schema: 3
 uid: DS-00002
 type: design
 slug: milestone-scope
-state: draft
-approval: null
+state: active
+approval:
+  commit: 11d65c0dee57346c15595dc72e88903d3a91fe5094fd7956c9d3d612a7950060
+  blob: 382553c845c524ea770539b6400093758e19f2699331868cc59f92ca92505dc2
 ---
 
 # Milestone membership, progress and completion
