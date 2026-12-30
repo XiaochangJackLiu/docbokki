@@ -24,6 +24,34 @@ Use `link SOURCE TARGET` to append a validated link using the current target tit
 
 Use repository-relative paths for local supporting files and absolute HTTP(S) URLs for external material. The checker verifies local files. External destinations are checked syntactically. Raw HTML and arbitrary local fragments are outside the supported profile.
 
+## Roadmaps in the development CLI
+
+Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use a development CLI with `init --planning` support on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
+
+Create a draft with `docbokki new roadmap --title Product --text "Plan the next release."`. This creates three empty sections. For a complete body use `--body-file FILE` with an introduction and the following headings in order. Omit the H1 and front matter.
+
+```markdown
+Plan the next release.
+
+## Now
+
+- Agree on the release scope.
+
+## Next
+
+- Resume an unfinished task.
+
+## Later
+```
+
+Keep each section empty or use one flat bullet list. Keep related documents as bound links. The `link` command adds context to the introduction. Milestone references and completion tracking are outside this version.
+
+1. Commit the draft. Have a maintainer review `docbokki show R-00001`, then activate that exact commit with `docbokki state R-00001 active --reviewed REV`. Commit the receipt, settings and index together.
+2. Read the default with `docbokki roadmap`. Use `docbokki roadmap R-00002` to inspect another plan without changing the default. Both accept `--json`. Check `revision` and `dirty` before reporting what was published. With no active plan, both default IDs are null and `sections` is empty.
+3. The first active plan becomes primary. Switch with `docbokki roadmap primary R-00002`. Commit the settings and index. Resolve competing selections explicitly before regenerating the index after a merge.
+4. To revise an active plan, reopen it with `docbokki state R-00002 draft`. To close it permanently, use `retired` instead. If another plan is active and this is the primary, include `--replace-primary R-00001` in the same command. The last active plan needs no replacement.
+5. Commit a reopening before editing. Use `docbokki edit R-00002 --body-file FILE`, commit, review and activate the new revision. Select it explicitly if it should become primary again.
+
 ## LF checkouts and existing registers
 
 Commit the `docs/.gitattributes` created by `init` with the scaffold. The grouped index is `docs/index.md`. Keep hand-written guides alongside it. It scopes LF checkout to the scaffold and formal filenames. A repository policy already setting `text eol=lf` on these paths is also sufficient.

@@ -1,6 +1,7 @@
 """Select a register and manage its versioned scaffold in a worktree or Git index."""
 
 import os
+import re
 import stat
 import subprocess
 from pathlib import Path
@@ -16,8 +17,10 @@ from .documents import (
     link_label,
     path_uid,
     require,
+    validate_design_links,
 )
 from .git import git, head, parent_revisions
+from .roadmap import active_ids
 from .transactions import apply_changes
 
 CONFIG = "docbokki.toml"
@@ -41,6 +44,8 @@ LF_RULES = (
 design/DS-*-*.md text eol=lf
 """
 )
+ROADMAP_RULE = b"roadmaps/R-*-*.md text eol=lf\n"
+PLANNING = b"register_version = 3\n"
 KINDS = tuple(FOLDERS.values())
 
 
@@ -121,9 +126,9 @@ def discover(root, *, tree=None, initializing=False, incoming=False):
     return DOCS if initializing else LEGACY
 
 
-def render_index(records, register=LEGACY):
+def render_index(records, register=LEGACY, primary=None):
     lines = [INDEX_HEADER, ""]
-    for kind in ("architecture", "feature", "design", "decision", "term"):
+    for kind in ("roadmap", "architecture", "feature", "design", "decision", "term"):
         group = [r for _, r in sorted(records.items()) if r["type"] == kind]
         if register == DOCS and group:
             lines.extend(["## Architecture" if kind == "architecture" else f"## {kind.title()}s", ""])
@@ -132,6 +137,8 @@ def render_index(records, register=LEGACY):
             href = document_href(register / INDEX, record)
             uid = record["uid"]
             suffix = f" — {record['state']}" if register == DOCS else ""
+            if uid == primary:
+                suffix += " (primary)"
             lines.append(f'- [{uid} {title}]({href} "{uid}"){suffix}')
         if register == DOCS and group:
             lines.append("")
@@ -143,15 +150,41 @@ def render_index(records, register=LEGACY):
     return ("\n".join(lines).rstrip() + "\n").encode()
 
 
-def scaffold_contents(register, records):
+def planning_config(primary):
+    return PLANNING + (f'primary_roadmap = "{primary}"\n'.encode() if primary else b"")
+
+
+def planning_selection(files, records, register):
+    config = files.get(register / CONFIG, b"")
+    if register != DOCS or config == DOCS_SETTINGS:
+        require(
+            not any(r["type"] == "roadmap" for r in records.values()),
+            "Roadmaps require docbokki init --planning in a docs/ register",
+        )
+        return False, None
+    match = re.fullmatch(PLANNING + rb'(?:primary_roadmap = "(R-[0-9]{5})"\n)?', config)
+    require(match, f"conflict at {register / CONFIG}: expected canonical register settings")
+    primary = match[1].decode() if match[1] else None
+    active = active_ids(records)
+    require(
+        primary in active if active else primary is None,
+        "primary_roadmap must select an active Roadmap exactly when one exists",
+    )
+    return True, primary
+
+
+def scaffold_contents(register, records, *, planning=False, primary=None):
     result = {
         register / CONFIG: DOCS_SETTINGS if register == DOCS else SETTINGS,
-        register / INDEX: render_index(records, register),
+        register / INDEX: render_index(records, register, primary),
     }
     if register == LEGACY:
         result[register / ENTRY] = INTRO
     if register == DOCS:
         result[register / ATTRIBUTES] = LF_RULES
+    if planning:
+        result[register / CONFIG] = planning_config(primary)
+        result[register / ATTRIBUTES] += ROADMAP_RULE
     return result
 
 
@@ -166,10 +199,14 @@ def read_scaffold(root, register):
     return files
 
 
-def has_lf_rules(data, *, extended=True):
+def has_lf_rules(data, *, extended=True, planning=False):
     rules = [
         line.strip() for line in data.splitlines() if line.strip() and not line.lstrip().startswith(b"#")
     ]
+    if rules and rules[-1] == ROADMAP_RULE.strip():
+        rules.pop()
+    elif planning:
+        return False
     required = LF_RULES.splitlines()
     if rules[-len(required) :] == required:
         return True
@@ -178,14 +215,17 @@ def has_lf_rules(data, *, extended=True):
 
 
 def validate_scaffold(files, records, register):
+    if b"\r\n" in files.get(register / CONFIG, b""):
+        raise ValueError(f"CRLF in {(register / CONFIG).as_posix()}; {lf_guidance(register)}")
+    planning, primary = planning_selection(files, records, register)
     if (
         register == LEGACY
         and register / CONFIG not in files
         and files.get(register / ENTRY) != INTRO
         and not files.get(register / INDEX, b"").startswith(INDEX_HEADER.encode())
     ):
-        return
-    for path, data in scaffold_contents(register, records).items():
+        return planning, primary
+    for path, data in scaffold_contents(register, records, planning=planning, primary=primary).items():
         current = files.get(path)
         if current and b"\r\n" in current:
             raise ValueError(f"CRLF in {path.as_posix()}; {lf_guidance(register)}")
@@ -193,12 +233,16 @@ def validate_scaffold(files, records, register):
             require(
                 current is not None
                 and has_lf_rules(
-                    current, extended=any(r["type"] in ("architecture", "design") for r in records.values())
+                    current,
+                    planning=planning,
+                    extended=planning
+                    or any(r["type"] in ("architecture", "design") for r in records.values()),
                 ),
                 f"conflict at {path}: missing scoped LF rules",
             )
             continue
         require(current == data, f"conflict at {path}: missing, modified or out of date")
+    return planning, primary
 
 
 REDIRECT = b"# Document register\n\nBrowse the [document index](../docs/index.md).\n"
@@ -308,7 +352,26 @@ def verify_relocation(root, before, after=None):
         require(target == data, f"relocation changed bytes at {path}")
 
 
-def initialize(root, dry_run, read_all):
+def enable_planning(root, files, records, dry_run):
+    config, attr = DOCS / CONFIG, DOCS / ATTRIBUTES
+    rules = files[attr]
+    if not rules.endswith(b"\n"):
+        rules += b"\n"
+    if not has_lf_rules(rules):
+        rules += LF_RULES.removeprefix(BASE_LF_RULES)
+    if not has_lf_rules(rules, planning=True):
+        rules += ROADMAP_RULE
+    proposed = {config: PLANNING, attr: rules}
+    validate_scaffold(files | proposed, records, DOCS)
+    changes = {p: (files[p], data) for p, data in proposed.items() if data != files[p]}
+    print("Planning uses register version 3. Older clients cannot validate this register.")
+    if not dry_run:
+        apply_changes(root, changes)
+    for path in changes:
+        print(f"{'Would update' if dry_run else 'Updated'} {path.as_posix()}")
+
+
+def initialize(root, dry_run, read_all, planning=False):
     require(root.samefile(Path.cwd()), "run init at the Git worktree root")
     register = discover(root, initializing=True)
     directory = root / register
@@ -328,8 +391,22 @@ def initialize(root, dry_run, read_all):
         and not any(p.parts[0] == str(other) and reserved(p) for p in tracked),
         f"conflict with staged register in {other}",
     )
+    if planning:
+        require(
+            register == DOCS and register / CONFIG in files,
+            "planning requires an existing version 2 docs/ register; run ordinary init in a new project first",
+        )
     if register / CONFIG in files:
-        validate_scaffold(files, read_all(root, register), register)
+        records = read_all(root, register)
+        enabled, _ = validate_scaffold(files, records, register)
+        if planning and not enabled:
+            validate_design_links(records)
+            require(
+                not git(root, "ls-files", "-u", "--", "docs"),
+                "resolve staged conflicts before enabling planning",
+            )
+            enable_planning(root, files, records, dry_run)
+            return
         print("Already initialized.")
         if not (directory / ATTRIBUTES).exists():
             print(lf_guidance(register))

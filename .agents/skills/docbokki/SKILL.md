@@ -28,6 +28,8 @@ For a new project, run `docbokki init --dry-run` and then `docbokki init` from t
 | Decision (D) | Explain why an option was selected, which alternatives were considered and the trade-offs. |
 | Term (T) | Define a canonical project term in its specific context. Link uses of the term to that definition. |
 
+For planning work, check `docbokki init --help` for `--planning`. Only the development CLI supports [Roadmaps](references/records.md#roadmaps-in-the-development-cli). Read `docbokki roadmap --json` for the selected plan, ordered outcomes and checkout state. Enable planning only when the project has chosen to upgrade its register.
+
 A GitHub pull request links a Feature to code review or delivery. The register stores its URL on the Feature.
 
 ## Work with records

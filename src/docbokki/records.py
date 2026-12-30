@@ -10,6 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
+from . import roadmap
 from .documents import (
     DOCS,
     FOLDERS,
@@ -34,6 +35,7 @@ from .documents import (
 from .git import git, parent_revisions
 from .identity import (
     DRAFT,
+    REVISIONED,
     allocate,
     blob_record,
     checked_parents,
@@ -49,10 +51,13 @@ from .project import (
     ATTRIBUTES,
     CONFIG,
     INDEX,
+    PLANNING,
     discover,
     has_lf_rules,
     initialize,
     lf_guidance,
+    planning_config,
+    planning_selection,
     read_scaffold,
     relocated_descendant,
     render_index,
@@ -71,6 +76,7 @@ STATES = {
         "accepted": (),
     },
     "architecture": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
+    "roadmap": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
     "design": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
     "decision": {
         "proposed": ("accepted", "rejected"),
@@ -238,6 +244,8 @@ def validate(root, record, index, register, *, staged_file=None):
         path = (root / relative).resolve()
         return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
 
+    if kind == "roadmap":
+        roadmap.sections(record["text"])
     validate_references(record, index, staged_file or local_file, register)
     state = record["state"]
     require(isinstance(state, str) and state in STATES[kind], "invalid state")
@@ -266,6 +274,7 @@ REVIEW_FROM = {
     "term": "draft",
     "architecture": "draft",
     "design": "draft",
+    "roadmap": "draft",
 }
 REVIEWED_STATES = {
     "feature": {"accepted"},
@@ -273,6 +282,7 @@ REVIEWED_STATES = {
     "term": {"active", "retired"},
     "architecture": {"active", "retired"},
     "design": {"active", "retired"},
+    "roadmap": {"active", "retired"},
 }
 
 
@@ -360,6 +370,13 @@ def parse_args():
     cmds = cli.add_subparsers(dest="action", required=True)
     init = cmds.add_parser("init", help="initialize a register in the current Git worktree root")
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
+    init.add_argument(
+        "--planning", action="store_true", help="enable Roadmaps in an existing docs/ register"
+    )
+    plan = cmds.add_parser("roadmap", help="read a plan or select the primary Roadmap")
+    plan.add_argument("uid", nargs="?", metavar="ID|primary")
+    plan.add_argument("selection", nargs="?", metavar="ID")
+    plan.add_argument("--json", action="store_true", help="show ordered outcomes and Git revision")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -383,6 +400,11 @@ def parse_args():
     state = cmds.add_parser("state", help="advance a record along its lifecycle")
     state.add_argument("uid")
     state.add_argument("target")
+    state.add_argument(
+        "--replace-primary",
+        metavar="ID",
+        help="active successor when reopening or retiring the primary Roadmap",
+    )
     state.add_argument(
         "--reviewed", metavar="REV", help="commit containing the exact candidate you reviewed"
     )
@@ -426,7 +448,7 @@ def add_open_link(source, target):
 
 def change(root, args, record, ours, index, register):
     kind, state = record["type"], record["state"]
-    if kind in ("architecture", "design") and state == "draft" and record["uid"] in ours:
+    if kind in REVISIONED and state == "draft" and record["uid"] in ours:
         previous = blob_record(root, ours[record["uid"]].blob)
         require(previous["state"] != "active", "commit the reopened revision before editing")
     if args.action == "state":
@@ -455,7 +477,7 @@ def change(root, args, record, ours, index, register):
             record["approval"] = {"commit": commit, "blob": blob}
         else:
             require(args.reviewed is None, "--reviewed applies only to an approval transition")
-        if kind in ("architecture", "design") and args.target == "draft":
+        if kind in REVISIONED and args.target == "draft":
             require(
                 record["uid"] in ours and blob_record(root, ours[record["uid"]].blob) == record,
                 "commit the active receipt before opening a revision",
@@ -477,6 +499,11 @@ def change(root, args, record, ours, index, register):
                 state == DRAFT[kind] or (kind == "feature" and state in ("active", "delivered")),
                 "expected an open source document",
             )
+            if kind == "roadmap":
+                require(
+                    not roadmap.MILESTONE.fullmatch(args.target),
+                    "Milestone references are not supported yet",
+                )
             require(
                 args.target in index and args.target != record["uid"],
                 "expected a different registered target",
@@ -497,7 +524,7 @@ def change(root, args, record, ours, index, register):
             entries.append(item)
 
 
-def renumber(root, uid, index, ours, incoming, register):
+def renumber(root, uid, index, ours, incoming, register, primary):
     require(uid in collisions(ours, incoming), f"{uid} has no independent allocation on both branches")
     record = index[uid]
     kind = record["type"]
@@ -564,9 +591,23 @@ def renumber(root, uid, index, ours, incoming, register):
         validate(root, ref, index, register)
     if (root / register / CONFIG).exists():
         path = register / INDEX
-        changes[path] = ((root / path).read_bytes(), render_index(index, register))
+        changes[path] = ((root / path).read_bytes(), render_index(index, register, primary))
     apply_changes(root, changes)
     print(f"{uid} -> {new}")
+
+
+def publish(root, register, scaffold, index, changes, primary):
+    config, listing = register / CONFIG, register / INDEX
+    if config in scaffold:
+        proposed = {listing: render_index(index, register, primary)}
+        if register == DOCS and scaffold[config].startswith(PLANNING):
+            proposed[config] = planning_config(primary)
+        validate_scaffold(scaffold | proposed, index, register)
+        for path, data in proposed.items():
+            if data != scaffold[path]:
+                changes[path] = (scaffold[path], data)
+    if changes:
+        apply_changes(root, changes)
 
 
 def main():
@@ -579,7 +620,7 @@ def main():
             if journal_path(root).exists():
                 require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
                 recover(root)
-            initialize(root, args.dry_run, read_all)
+            initialize(root, args.dry_run, read_all, args.planning)
             return
         staged = args.action == "check" and args.staged
         if staged:
@@ -594,9 +635,12 @@ def main():
         index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
         validate_design_links(index)
         scaffold = {}
-        if not staged and not (args.action == "list" and args.markdown):
+        if not staged:
             scaffold = read_scaffold(root, register)
-            validate_scaffold(scaffold, index, register)
+            if args.action == "list" and args.markdown:
+                planning, primary = planning_selection(scaffold, index, register)
+            else:
+                planning, primary = validate_scaffold(scaffold, index, register)
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
         if relocating:
             if len(parents) > 1:
@@ -628,20 +672,42 @@ def main():
                 compatible(root, ours, incoming)
                 print("OK: compatible ID allocations")
             else:
-                renumber(root, args.uid, index, ours, incoming, register)
+                renumber(root, args.uid, index, ours, incoming, register, primary)
             return
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
+        if args.action == "roadmap":
+            if args.uid == "primary":
+                require(args.selection and not args.json, "usage: docbokki roadmap primary ID")
+                require(args.selection in roadmap.active_ids(index), "select an active Roadmap ID")
+                publish(root, register, scaffold, index, {}, args.selection)
+                print(args.selection)
+            else:
+                require(args.selection is None, "usage: docbokki roadmap [ID] [--json]")
+                if not planning and not args.json and args.uid is None:
+                    print("Enable planning with docbokki init --planning in a version 2 docs/ register.")
+                roadmap.display(root, index, primary, args.uid, args.json)
+            return
         if args.action == "list":
             if args.markdown:
-                sys.stdout.buffer.write(render_index(index, register))
+                sys.stdout.buffer.write(render_index(index, register, primary))
                 return
             for uid, record in sorted(index.items()):
-                print(uid, record["state"], record["title"], sep="\t")
+                print(
+                    uid,
+                    record["state"],
+                    record["title"] + (" (primary)" if uid == primary else ""),
+                    sep="\t",
+                )
             return
         if args.action == "new":
             require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            if args.type == "roadmap":
+                require(planning, "Roadmaps require docbokki init --planning in a docs/ register")
+                if not args.body_file:
+                    args.text = roadmap.empty_plan(args.text)
+                roadmap.sections(args.text)
             if register == DOCS and args.type in ("design", "architecture"):
                 require(
                     has_lf_rules(scaffold[register / ATTRIBUTES]),
@@ -684,6 +750,11 @@ def main():
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
             change(root, args, record, ours, index, register)
+            if args.action == "state":
+                if record["type"] == "roadmap":
+                    primary = roadmap.after_transition(index, primary, args.replace_primary)
+                else:
+                    require(args.replace_primary is None, "--replace-primary requires a Roadmap transition")
         creating = args.action == "new"
         record["links"] = document_ids(record)
         index[record["uid"]] = record
@@ -718,12 +789,12 @@ def main():
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
         validate_design_links(index)
-        index_path = register / INDEX
-        if register / CONFIG in scaffold and scaffold[index_path] != (
-            updated := render_index(index, register)
-        ):
-            changes[index_path] = (scaffold[index_path], updated)
-        apply_changes(root, changes)
+        if creating and record["type"] == "roadmap":
+            # A planning namespace can make a previously ordinary reference ambiguous.
+            for other in index.values():
+                if other is not record:
+                    validate(root, other, index, register)
+        publish(root, register, scaffold, index, changes, primary)
         print(record["uid"])
 
 

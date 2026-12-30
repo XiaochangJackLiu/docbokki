@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Opt in to Roadmaps with `docbokki init --planning` in an existing version 2 `docs/` register. Publish multiple reviewed plans, select a primary and read Now, Next and Later in Markdown or JSON. Older clients cannot validate the resulting version 3 register.
+
 ## 0.3.3
 
 This entry covers the first distribution of the CLI and matching Agent Skill.
