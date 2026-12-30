@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="#quickstart">Quickstart</a> ·
+  <a href="docs/roadmaps/R-00001-product.md">Product roadmap</a> ·
   <a href="docs/index.md">Example index</a> ·
   <a href=".agents/skills/docbokki/references/records.md">Record guide</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -114,7 +115,7 @@ In a new project, the final command prints `OK: 2 records`. Open `docs/index.md`
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
-Docbokki maintains its own [document index](docs/index.md). See the [runtime architecture](docs/architecture/A-00002-runtime.md) or follow the [first feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) to its decision and definition of acceptance evidence. The [record guide](.agents/skills/docbokki/references/records.md) covers links, approval of an exact revision and ID collisions across clones.
+Docbokki maintains its own [document index](docs/index.md). This repository uses register version 3. From a full clone, use `uv run --locked docbokki roadmap R-00001` to read the [Product roadmap](docs/roadmaps/R-00001-product.md) and `uv run --locked docbokki check` to validate the register. See the [runtime architecture](docs/architecture/A-00002-runtime.md) or follow the [first feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) to its decision and definition of acceptance evidence. The [record guide](.agents/skills/docbokki/references/records.md) covers links, approval of an exact revision and ID collisions across clones.
 
 <details>
 <summary>Existing registers, initialization conflicts and Git history</summary>

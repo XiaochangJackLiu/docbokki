@@ -2,6 +2,8 @@
 
 **Draft for maintainer review.** This workflow applies to contributions to docbokki itself. Projects using the CLI or installing the skill choose their own branch, commit and review conventions.
 
+Use the checkout’s CLI for this repository. The published 0.3.3 CLI cannot validate its version 3 register. Run commands below with `uv run --locked`, for example `uv run --locked docbokki check`. Read the [Product roadmap](docs/roadmaps/R-00001-product.md) before choosing work.
+
 ## Start a branch before editing
 
 1. Agree on the task, what is in scope and how a reviewer will know it is done. Use `docbokki list` and `docbokki show ID` to find the owning record. Keep one Feature per branch. A Decision or Term can own a documentation-only change.

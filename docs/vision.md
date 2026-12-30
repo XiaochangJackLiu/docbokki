@@ -26,7 +26,7 @@ The same work should be understandable from a local checkout without a hosted se
 
 ## Proposed sequence
 
-These are planning targets. Each step has a test that can change what we build next.
+The [Product roadmap](roadmaps/R-00001-product.md "R-00001") sets the current priorities. These version targets describe how we can test each capability in our own project.
 
 | Target | Capability | Test in docbokki’s own repository |
 | --- | --- | --- |
