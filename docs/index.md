@@ -24,10 +24,12 @@
 - [F-00013 Automate a reviewed package release](features/F-00013/F-00013-release-automation.md "F-00013") — delivered
 - [F-00014 Start CD after a version bump merges](features/F-00014/F-00014-version-bump-cd.md "F-00014") — delivered
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
+- [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — planned
 
 ## Designs
 
 - [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — active
+- [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — draft
 
 ## Decisions
 
