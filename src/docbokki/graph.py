@@ -82,6 +82,11 @@ class Graph:
                 (item["commit"], item["path"]),
                 "file_revision",
             )
+        if kind == "plan":
+            objective, steps = execution.plan(record)
+            self.content[uid] = objective
+            for step in steps:
+                self.add("steps", uid, step)
         if kind == "task":
             parts = execution.task(record)
             self.content[uid] = parts

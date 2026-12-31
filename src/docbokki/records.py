@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import execution, milestone, roadmap
+from . import execution, milestone, roadmap, work
 from .documents import (
     DOCS,
     SLUG,
@@ -375,6 +375,15 @@ def parse_args():
     goal = cmds.add_parser("milestone", help="inspect scope, accepted Features and readiness")
     goal.add_argument("uid")
     goal.add_argument("--json", action="store_true")
+    for name in ("plan", "task"):
+        detail = cmds.add_parser(name, help=f"inspect a {name.title()} and its handoff")
+        detail.add_argument("uid")
+        detail.add_argument("--json", action="store_true")
+    upcoming = cmds.add_parser("next", help="recommend available work without claiming it")
+    selector = upcoming.add_mutually_exclusive_group()
+    selector.add_argument("--feature", metavar="ID")
+    selector.add_argument("--plan", metavar="ID")
+    upcoming.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -385,6 +394,9 @@ def parse_args():
         help="affected Feature for a Design or member of a Milestone, repeatable",
     )
     new.add_argument("--depends-on", action="append", default=[], metavar="TASK")
+    new.add_argument(
+        "--task", action="append", default=[], metavar="ID", help="ordered Plan step, repeatable"
+    )
     new.add_argument("--title", required=True)
     new.add_argument("--slug", help="immutable short name, e.g. offline-install")
     content = new.add_mutually_exclusive_group(required=True)
@@ -446,6 +458,9 @@ def parse_args():
 
 
 def add_open_link(source, target):
+    if source["type"] == "plan" and target["type"] == "task":
+        execution.append_step(source, {target["uid"]: target}, target["uid"])
+        return
     if source["type"] == "milestone":
         milestone.add_member(source, target)
         return
@@ -498,6 +513,11 @@ def change(root, args, record, ours, index, register):
                 uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
                 f"{uid}: reviewed version must belong to this allocation",
             )
+            if kind == "plan":
+                require(
+                    reviewed[uid].prior_reviews == ours[uid].prior_reviews,
+                    "review the reopened Plan revision",
+                )
             path = location(record, register)
             reviewed_path = location(record, reviewed[uid].register)
             blob = git(root, "rev-parse", "--verify", f"{commit}:{reviewed_path.as_posix()}")
@@ -727,6 +747,10 @@ def main():
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
+        if args.action in ("next", "plan", "task"):
+            require(format_version >= 4, "enable execution with docbokki init --execution")
+            work.display(root, graph, args)
+            return
         if args.action == "milestone":
             milestone.display(root, graph, args.uid, args.json)
             return
@@ -756,6 +780,7 @@ def main():
             return
         if args.action == "new":
             require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            require(args.type == "plan" or not args.task, "--task requires a Plan")
             require(args.type == "task" or not args.depends_on, "--depends-on requires a Task")
             if args.type == "roadmap":
                 require(planning, "Roadmaps require docbokki init --planning in a docs/ register")
@@ -801,6 +826,8 @@ def main():
                 state=DRAFT[args.type],
                 approval=None,
             )
+            if args.type == "plan":
+                execution.create_plan(record, index, args)
             if args.type == "task":
                 execution.create_task(record, index, args)
             if args.type == "feature":

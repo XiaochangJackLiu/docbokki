@@ -34,6 +34,7 @@ def check(dist, expected, testpypi):
     modules = {
         p.relative_to(root / "src").as_posix(): p.read_bytes() for p in (root / "src" / name).glob("*.py")
     }
+    modules[f"{name}/ontology.yaml"] = (root / "src" / name / "ontology.yaml").read_bytes()
     license_text = (root / "LICENSE").read_bytes()
     readme = (root / project["readme"]).read_bytes()
     info = f"{stem}.dist-info"

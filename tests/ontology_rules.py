@@ -105,7 +105,59 @@ def isolated(tmp):
         run(repo, *cmd, "check", *args, error="design_feature_links")
     resource.write_text(original)
     run(repo, *cmd, "check", "--staged")
-    return repo, cmd, resource, original
+    run(repo, *cmd, "init", "--execution")
+    task = run(
+        repo,
+        *cmd,
+        "new",
+        "task",
+        "--feature",
+        owner,
+        "--title",
+        "Task",
+        "--text",
+        "Action.\n\n## Check\n\nExpected.",
+    )
+    another = run(
+        repo,
+        *cmd,
+        "new",
+        "task",
+        "--feature",
+        owner,
+        "--title",
+        "Other",
+        "--text",
+        "Action.\n\n## Check\n\nExpected.",
+    )
+    run(
+        repo,
+        *cmd,
+        "new",
+        "plan",
+        "--title",
+        "Plan",
+        "--text",
+        "Rationale.",
+        "--task",
+        task,
+        "--task",
+        another,
+    )
+    run(repo, "git", "add", "docs")
+    resource.write_text(original.replace("open: [in-progress, canceled]", "open: [in-progress]"))
+    run(repo, *cmd, "state", task, "canceled", "--reason", "Test", error="invalid transition")
+    resource.write_text(
+        original.replace(
+            'targets: "0..*"\n    sources: "0..*"\n    inverse: step_in',
+            'targets: "0..1"\n    sources: "0..*"\n    inverse: step_in',
+        )
+    )
+    for args in [[], ["--staged"]]:
+        run(repo, *cmd, "check", *args, error="steps expects 0..1")
+    resource.write_text(original)
+    run(repo, *cmd, "check", "--staged")
+    run(repo, *cmd, "state", task, "canceled", "--reason", "Test")
 
 
 if __name__ == "__main__":

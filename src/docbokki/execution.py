@@ -252,3 +252,24 @@ def preserve_task(old, current):
 def blockers(graph, uid):
     satisfied = RELATIONS["prerequisites"]["satisfied_by"]
     return [key for key in graph.targets("prerequisites", uid) if graph.records[key]["state"] != satisfied]
+
+
+def plan(record):
+    objective, parts = split(record["text"], ["Steps"])
+    return objective, members(parts["Steps"], "Steps", ordered=True)
+
+
+def append_step(record, index, uid):
+    require(record["state"] == "draft", "only a draft Plan can change order")
+    _, steps = plan(record)
+    require(uid not in steps, f"duplicate Step {uid}")
+    link = bound(record, index, uid, "task")
+    separator = "\n" if steps else "\n\n"
+    record["text"] = record["text"].rstrip() + separator + f"{len(steps) + 1}. {link}"
+
+
+def create_plan(record, index, args):
+    require(not headings(record["text"]), "supply Plan rationale without Steps and use --task")
+    record["text"] = record["text"].rstrip() + "\n\n## Steps"
+    for uid in args.task:
+        append_step(record, index, uid)
