@@ -4,7 +4,7 @@ from collections import defaultdict
 from graphlib import CycleError, TopologicalSorter
 from urllib.parse import urlsplit
 
-from . import milestone, roadmap
+from . import execution, milestone, roadmap
 from .documents import UID, body_fields, references, require
 from .ontology import RELATIONS, kinds, options
 
@@ -36,6 +36,11 @@ class Graph:
                 self.check(name, rule)
             else:
                 require(not self.edges.get(name), f"{name} requires register v{rule['min_register']}")
+
+        for uid, record in records.items():
+            if record["type"] == "task" and record["state"] in ("in-progress", "done"):
+                blocked = execution.blockers(self, uid)
+                require(not blocked, f"{uid}: unmet prerequisites {', '.join(blocked)}")
 
     def add(self, name, source, target, kind=None):
         if kind:
@@ -77,6 +82,12 @@ class Graph:
                 (item["commit"], item["path"]),
                 "file_revision",
             )
+        if kind == "task":
+            parts = execution.task(record)
+            self.content[uid] = parts
+            self.add("owning_feature", uid, parts["feature"])
+            for other in parts["prerequisites"]:
+                self.add("prerequisites", uid, other)
         if kind == "roadmap":
             sections = roadmap.sections(record["text"])
             self.content[uid] = sections

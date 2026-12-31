@@ -34,6 +34,7 @@ FRONT_FIELDS = (
     "migrated_from",
     "pull_requests",
     "evidence",
+    "invalidated_attempts",
 )
 MD = MarkdownIt("commonmark")
 
@@ -105,7 +106,7 @@ class FrontLoader(yaml.SafeLoader):
 def encoded(record):
     meta = {key: record[key] for key in FRONT_FIELDS if key in record}
     body = record["text"]
-    if record.get("evidence"):
+    if record["type"] == "feature" and record.get("evidence"):
         meta["evidence"] = [{k: v for k, v in e.items() if k != "note"} for e in record["evidence"]]
         body += "\n\n## Verification notes"
         for i, item in enumerate(record["evidence"], start=1):
@@ -154,6 +155,8 @@ def derived_ids(text):
 
 
 def body_fields(record):
+    if record["type"] != "feature":
+        return [record["title"], record["text"]]
     return [record["title"], record["text"], *(item["note"] for item in record.get("evidence", []))]
 
 
@@ -213,11 +216,11 @@ def decode(data):
         require(prose.startswith("## Definition\n\n"), "term definition heading is required")
         prose = prose.removeprefix("## Definition\n\n")
     require(isinstance(meta.get("evidence", []), list), "invalid evidence list")
-    if meta.get("evidence"):
+    if meta.get("type") == "feature" and meta.get("evidence"):
         prose = read_notes(prose, meta["evidence"])
     record = dict(meta, title=title, text=prose)
     record["links"] = document_ids(record)
-    if meta.get("evidence"):
+    if meta.get("type") == "feature" and meta.get("evidence"):
         expected_body = encoded(record).decode().partition("\n---\n")[2]
         require(expected_body == body, "unexpected content in managed evidence headings")
     return record
@@ -246,7 +249,7 @@ def add_reference(source, target, *, bullet="-"):
     label = link_label(target["title"])
     href = href_for(source, target)
     link = f'[{label}]({href} "{target["uid"]}")'
-    if source["type"] == "roadmap":
+    if source["type"] in ("roadmap", "task", "plan"):
         # Context belongs in the introduction. Appending it would create a Later outcome.
         lines = source["text"].split("\n")
         lines.insert(headings(source["text"])[0][0], f"See {link}.\n")

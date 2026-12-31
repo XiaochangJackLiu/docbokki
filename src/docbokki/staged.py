@@ -60,8 +60,15 @@ def read_staged(root, tree, register, validate):
             and location(record, register) == path,
             f"{path}: staged filename and metadata disagree",
         )
-        if record.get("approval") is not None:
-            require(data == encoded(record), f"{uid}: approved file bytes changed")
+        if record.get("approval") is not None or (
+            record.get("type") == "task" and record.get("state") in ("done", "canceled")
+        ):
+            require(
+                data == encoded(record),
+                f"{uid}: approved file bytes changed"
+                if record.get("approval")
+                else f"{uid}: closed Task bytes changed",
+            )
         index[uid] = record
     require(
         directories == {uid for uid in index if uid.startswith("F-")}, "missing staged feature document"

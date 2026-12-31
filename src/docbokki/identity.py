@@ -20,6 +20,7 @@ from .documents import (
     require,
     validate_references,
 )
+from .execution import preserve_task
 from .git import git, parent_revisions
 from .graph import Graph
 from .ontology import MIN_VERSION, REVIEWED_STATES, REVISIONED, STATES
@@ -92,6 +93,8 @@ def protected(record):
 
 def preserve_approval(root, uid, entry, current, parents=()):
     old = blob_record(root, entry.blob)
+    if old.get("type") == "task":
+        preserve_task(old, current)
     if current and old.get("slug"):
         require(old["slug"] == current.get("slug"), f"{uid}: slug is immutable")
         require(
@@ -176,6 +179,12 @@ def compatible(root, left, right):
         if left[uid].blob == right[uid].blob:
             continue
         first, second = blob_record(root, left[uid].blob), blob_record(root, right[uid].blob)
+        if (
+            first.get("type") == "task"
+            and first.get("state") in ("done", "canceled")
+            and second.get("state") in ("done", "canceled")
+        ):
+            require(first == second, f"{uid}: branches closed the Task differently")
         if protected(first) and protected(second):
             require(
                 {**first, "state": second["state"]} == second

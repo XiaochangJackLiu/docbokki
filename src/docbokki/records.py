@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import milestone, roadmap
+from . import execution, milestone, roadmap
 from .documents import (
     DOCS,
     SLUG,
@@ -130,8 +130,15 @@ def read_all(root, register):
                     and root / location(record, register) == path,
                     f"{uid}: filename and front matter disagree",
                 )
-                if record.get("approval") is not None:
-                    require(data == encoded(record), f"{uid}: approved file bytes changed")
+                if record.get("approval") is not None or (
+                    record.get("type") == "task" and record.get("state") in ("done", "canceled")
+                ):
+                    require(
+                        data == encoded(record),
+                        f"{uid}: approved file bytes changed"
+                        if record.get("approval")
+                        else f"{uid}: closed Task bytes changed",
+                    )
                 index[uid] = record
     for record in index.values():
         validate(root, record, index, register)
@@ -204,6 +211,10 @@ def validate(root, record, index, register, *, staged_file=None):
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
     if kind == "feature":
         fields |= FEATURE_FIELDS
+    if kind == "task":
+        fields.add("evidence")
+        if "invalidated_attempts" in record:
+            fields.add("invalidated_attempts")
     if "migrated_from" in record:
         fields.add("migrated_from")
         validate_legacy_source(root, record, record["migrated_from"])
@@ -227,6 +238,8 @@ def validate(root, record, index, register, *, staged_file=None):
         path = (root / relative).resolve()
         return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
 
+    if kind == "task":
+        execution.validate_task(root, record)
     if kind == "roadmap":
         require(
             not any(target.startswith("M-") for target in derived_ids(record["title"])),
@@ -371,6 +384,7 @@ def parse_args():
         default=[],
         help="affected Feature for a Design or member of a Milestone, repeatable",
     )
+    new.add_argument("--depends-on", action="append", default=[], metavar="TASK")
     new.add_argument("--title", required=True)
     new.add_argument("--slug", help="immutable short name, e.g. offline-install")
     content = new.add_mutually_exclusive_group(required=True)
@@ -385,6 +399,12 @@ def parse_args():
     state = cmds.add_parser("state", help="advance a record along its lifecycle")
     state.add_argument("uid")
     state.add_argument("target")
+    state.add_argument("--reason")
+    state.add_argument("--next")
+    dependency = cmds.add_parser("depend", help="make a Task depend on a prerequisite Task")
+    dependency.add_argument("uid")
+    dependency.add_argument("target", metavar="PREREQUISITE")
+    dependency.add_argument("--remove", action="store_true")
     state.add_argument(
         "--replace-primary",
         metavar="ID",
@@ -398,11 +418,16 @@ def parse_args():
     link.add_argument("target")
     evidence = cmds.add_parser("evidence", help="record a committed artifact or a verification result")
     evidence.add_argument("uid")
-    evidence.add_argument("stage", choices=["delivery", "acceptance"])
+    evidence.add_argument("stage", choices=["delivery", "acceptance", "verification"])
     evidence.add_argument("--commit", required=True)
     evidence.add_argument("--path", required=True)
-    evidence.add_argument("--note", required=True)
-    evidence.add_argument("--command")
+    evidence.add_argument("--note")
+    method = evidence.add_mutually_exclusive_group()
+    method.add_argument("--command")
+    method.add_argument("--procedure")
+    evidence.add_argument("--expected")
+    evidence.add_argument("--observed")
+    evidence.add_argument("--verdict", choices=["failed", "passed"])
     show = cmds.add_parser("show", help="print the Markdown document or its machine projection")
     show.add_argument("uid")
     show.add_argument("--json", action="store_true")
@@ -439,8 +464,26 @@ def change(root, args, record, ours, index, register):
     if kind in REVISIONED and state == "draft" and record["uid"] in ours:
         previous = blob_record(root, ours[record["uid"]].blob)
         require(previous["state"] != "active", "commit the reopened revision before editing")
+    if args.action == "depend":
+        require(kind == "task", "depend requires a Task")
+        execution.depend(record, index, args)
+        return
+    if args.action == "evidence":
+        if kind == "task":
+            execution.observe(root, record, args)
+            return
+        require(
+            args.stage != "verification"
+            and args.note is not None
+            and all(v is None for v in (args.procedure, args.expected, args.observed, args.verdict)),
+            "Feature evidence requires --note and delivery or acceptance",
+        )
     if args.action == "state":
         require(args.target in STATES[kind][state], f"invalid transition {state} -> {args.target}")
+        if kind == "task":
+            execution.transition(record, args)
+        else:
+            require(args.reason is None and args.next is None, "--reason and --next apply to Tasks")
         approving = state == REVIEW_FROM[kind] and args.target in REVIEWED_STATES[kind]
         if approving:
             require(args.reviewed, "review the committed candidate and supply --reviewed REV")
@@ -474,7 +517,9 @@ def change(root, args, record, ours, index, register):
         record["state"] = args.target
     elif args.action == "edit":
         require(
-            state == DRAFT[kind] or (kind in ("feature", "milestone") and state == "active"),
+            state == DRAFT[kind]
+            or (kind == "task" and state == "paused")
+            or (kind in ("feature", "milestone") and state == "active"),
             f"content is closed in {state}",
         )
         require(args.title is not None or args.text is not None, "supply --title or --text")
@@ -711,6 +756,7 @@ def main():
             return
         if args.action == "new":
             require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            require(args.type == "task" or not args.depends_on, "--depends-on requires a Task")
             if args.type == "roadmap":
                 require(planning, "Roadmaps require docbokki init --planning in a docs/ register")
                 if not args.body_file:
@@ -739,8 +785,8 @@ def main():
                     all(index[f]["state"] != "accepted" for f in args.feature),
                     "cannot change an accepted Feature",
                 )
-            else:
-                require(not args.feature, "--feature applies only to a Design or Milestone")
+            elif args.type != "task":
+                require(not args.feature, "--feature applies only to a Design or Milestone or Task")
             require(args.type in graph.enabled, "this type requires docbokki init --execution")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
@@ -755,6 +801,8 @@ def main():
                 state=DRAFT[args.type],
                 approval=None,
             )
+            if args.type == "task":
+                execution.create_task(record, index, args)
             if args.type == "feature":
                 record.update(pull_requests=[], evidence=[])
         else:
@@ -766,7 +814,10 @@ def main():
                 else:
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
+            original = execution.basis(record) if record["type"] == "task" else None
             change(root, args, record, ours, index, register)
+            if original and original != execution.basis(record) and record["evidence"]:
+                record["invalidated_attempts"] = len(record["evidence"])
             if args.action == "state":
                 if record["type"] == "roadmap":
                     primary = roadmap.after_transition(index, primary, args.replace_primary)
