@@ -76,6 +76,25 @@ A plan can include each Milestone once. Several plans may share it. `roadmap --j
 
 For a nonempty, fully accepted scope, review the committed goal and the evidence on each Feature. After a maintainer explicitly confirms that revision, run `docbokki state M-00001 completed --reviewed REV`. Check and commit the receipt and index. The reviewed commit must contain the same active Milestone and the same accepted Feature versions. A changed scope requires fresh review. Completed scope is immutable.
 
+## Plans and Tasks
+
+Execution requires an existing `docs/` register at v2 or v3, a CLI with `init --execution` and explicit project opt-in. Run `docbokki init --execution --dry-run`. Resolve reported collisions before applying `docbokki init --execution`. Commit the updated settings and LF rules. Version 4 includes planning capabilities. Existing approvals, ordinary Markdown and primary Roadmap selection stay in place. Use the matching CLI for every checkout and CI job.
+
+For a Task body file, write the action in opening prose followed by `## Check` with a procedure and expected result. Create it with `docbokki new task --feature F-00001 --title "Check headings" --body-file headings.md`. Repeat `--depends-on ID` for prerequisites. The CLI writes the bound Feature and Prerequisites sections. Use `docbokki depend TK-00002 TK-00001` when the second Task needs the first. Append `--remove` to remove the prerequisite. A prose citation never blocks work.
+
+For a Plan, supply a rationale and repeat `--task ID` in the preferred order. Use `link PLAN_ID TASK_ID` to append a Step to a draft. To reorder, use `edit --body-file` with the complete body including the final `## Steps` ordered list. Commit and review the draft before `state PLAN_ID active --reviewed REV`. Commit the receipt. Reopen with `state PLAN_ID draft` and commit the reopening before editing a reviewed order. Review the new revision before reactivation. A retired Plan retains its history.
+
+Use `next --json` globally, `next --feature ID --json` for one owner or `next --plan ID --json` for one active Plan. Read `next_task_id` and `reason`, then inspect `blocked`, `paused`, `in_progress` and `canceled`. Follow the blocker IDs even outside the selection. Use `task ID --json` for previous observations. Start or explicitly resume work with `state ID in-progress`. A paused Task needs `--reason` and `--next`. Cancellation requires `--reason` and leaves dependents blocked.
+
+Record a check only after testing a reachable commit and confirming the file at that revision. For example, if the first line of the committed fixture really is `name,total`, record the observation as follows.
+
+```sh
+docbokki evidence TK-00001 verification --commit HEAD --path examples/export.csv --procedure "Open examples/export.csv and inspect line one" --expected "name,total" --observed "name,total" --verdict passed
+docbokki state TK-00001 done
+```
+
+Use `--command` instead of `--procedure` for a command you ran. Record failures with `--verdict failed`. Docbokki never executes evidence commands. Edit the action, check or prerequisites only while open or paused. Such edits invalidate previous observations and retain the history in `evidence`. The managed `invalidated_attempts` count marks the stale prefix. Only the latest applicable passing check counts. Done and canceled Tasks stay closed. Start a follow-up Task for further work. Feature acceptance, Milestone completion and publication remain separate decisions.
+
 ## LF checkouts and existing registers
 
 Commit the `docs/.gitattributes` created by `init` with the scaffold. The grouped index is `docs/index.md`. Keep hand-written guides alongside it. It scopes LF checkout to the scaffold and formal filenames. A repository policy already setting `text eol=lf` on these paths is also sufficient.

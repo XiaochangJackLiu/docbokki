@@ -98,7 +98,7 @@ def recover(root):
     shutil.rmtree(stage)
 
 
-def apply_changes(root, changes):
+def apply_changes(root, changes, *, rollback=False):
     """Publish a recoverable manifest only after validating every expected input."""
     for path, (before, _) in changes.items():
         require(current_bytes(root, path) == before, f"{path}: changed before transaction")
@@ -106,6 +106,10 @@ def apply_changes(root, changes):
     journal = journal_path(root)
     published = False
     try:
+        if rollback:
+            for i, (before, _) in enumerate(changes.values()):
+                require(before is not None, "upgrade rollback needs existing files")
+                (stage / f"original-{i}").write_bytes(before)
         manifest = []
         for i, (path, (before, after)) in enumerate(changes.items()):
             manifest.append((path.as_posix(), digest(before), digest(after)))
@@ -118,7 +122,20 @@ def apply_changes(root, changes):
             os.fsync(marker.fileno())
         Path(marker.name).replace(journal)
         published = True
-        recover(root)
+        try:
+            recover(root)
+        except OSError:
+            # Only revert bytes we installed. Leave the journal for crash recovery
+            # if a concurrent edit or a second I/O failure prevents safe rollback.
+            if rollback and journal.exists():
+                for i, (path, (before, after)) in enumerate(changes.items()):
+                    actual = current_bytes(root, path)
+                    require(actual in (before, after), f"{path}: changed during rollback")
+                    if actual != before:
+                        (stage / f"original-{i}").replace(root / path)
+                journal.unlink()
+                published = False
+            raise
     finally:
         if not published:
             shutil.rmtree(stage)

@@ -12,26 +12,16 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-PREFIX = {
-    "feature": "F",
-    "decision": "D",
-    "term": "T",
-    "architecture": "A",
-    "design": "DS",
-    "roadmap": "R",
-    "milestone": "M",
-}
-FOLDERS = {
-    "feature": "features",
-    "decision": "decisions",
-    "term": "terms",
-    "architecture": "architecture",
-    "design": "design",
-    "roadmap": "roadmaps",
-    "milestone": "milestones",
-}
+from .ontology import FOLDERS, PREFIX, RECORDS, kinds
+
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
-UID = re.compile(r"(?:DS|[FDTARM])-(?!00000)[0-9]{5}")
+
+
+def id_pattern(kinds):
+    return "(?:" + "|".join(sorted(PREFIX[k] for k in kinds)) + ")-"
+
+
+UID = re.compile(id_pattern(PREFIX) + r"(?!00000)[0-9]{5}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MILESTONE_ID = re.compile(r"M-[0-9]{5}")
 FRONT_FIELDS = (
@@ -44,6 +34,7 @@ FRONT_FIELDS = (
     "migrated_from",
     "pull_requests",
     "evidence",
+    "invalidated_attempts",
 )
 MD = MarkdownIt("commonmark")
 
@@ -62,9 +53,14 @@ LEGACY = Path("records")
 DOCS = Path("docs")
 
 
-def formal_name(name):
+def formal_name(name, version=3):
+    if version < 4 and name.partition("-")[0] in {PREFIX[k] for k in kinds(4) - kinds(3)}:
+        return False
     # Reserve the new namespaces even when the numeric suffix is malformed.
-    return UID.match(name) is not None or re.match(r"(?:A|DS|R|M)-[0-9]", name) is not None
+    return (
+        UID.match(name) is not None
+        or re.match(id_pattern(set(PREFIX) - {"feature", "term", "decision"}) + "[0-9]", name) is not None
+    )
 
 
 def kind_of(uid):
@@ -74,7 +70,7 @@ def kind_of(uid):
 def filename(uid, slug=None, register=LEGACY):
     kind = kind_of(uid)
     folder = register / FOLDERS[kind]
-    if kind == "feature":
+    if RECORDS[kind]["layout"] == "feature_directory":
         folder /= uid
     return folder / (f"{uid}-{slug}.md" if slug is not None else f"{uid}.json")
 
@@ -110,7 +106,7 @@ class FrontLoader(yaml.SafeLoader):
 def encoded(record):
     meta = {key: record[key] for key in FRONT_FIELDS if key in record}
     body = record["text"]
-    if record.get("evidence"):
+    if record["type"] == "feature" and record.get("evidence"):
         meta["evidence"] = [{k: v for k, v in e.items() if k != "note"} for e in record["evidence"]]
         body += "\n\n## Verification notes"
         for i, item in enumerate(record["evidence"], start=1):
@@ -159,6 +155,8 @@ def derived_ids(text):
 
 
 def body_fields(record):
+    if record["type"] != "feature":
+        return [record["title"], record["text"]]
     return [record["title"], record["text"], *(item["note"] for item in record.get("evidence", []))]
 
 
@@ -218,11 +216,11 @@ def decode(data):
         require(prose.startswith("## Definition\n\n"), "term definition heading is required")
         prose = prose.removeprefix("## Definition\n\n")
     require(isinstance(meta.get("evidence", []), list), "invalid evidence list")
-    if meta.get("evidence"):
+    if meta.get("type") == "feature" and meta.get("evidence"):
         prose = read_notes(prose, meta["evidence"])
     record = dict(meta, title=title, text=prose)
     record["links"] = document_ids(record)
-    if meta.get("evidence"):
+    if meta.get("type") == "feature" and meta.get("evidence"):
         expected_body = encoded(record).decode().partition("\n---\n")[2]
         require(expected_body == body, "unexpected content in managed evidence headings")
     return record
@@ -251,7 +249,7 @@ def add_reference(source, target, *, bullet="-"):
     label = link_label(target["title"])
     href = href_for(source, target)
     link = f'[{label}]({href} "{target["uid"]}")'
-    if source["type"] == "roadmap":
+    if source["type"] in ("roadmap", "task", "plan"):
         # Context belongs in the introduction. Appending it would create a Later outcome.
         lines = source["text"].split("\n")
         lines.insert(headings(source["text"])[0][0], f"See {link}.\n")
@@ -267,28 +265,12 @@ def validate_references(record, index, check_local_file, register=LEGACY):
         validate_links(record, index, links, plain, check_local_file, register)
 
 
-def validate_design_links(index):
-    """The Markdown links in each endpoint are the complete association."""
-    for uid, record in index.items():
-        if record["type"] not in ("design", "feature"):
-            continue
-        target_kind = "feature" if record["type"] == "design" else "design"
-        related = [target for target in record["links"] if kind_of(target) == target_kind]
-        if record["type"] == "design":
-            require(related, f"{uid}: a Design must link to at least one affected Feature")
-        for target in related:
-            require(
-                target in index and uid in index[target]["links"],
-                f"{uid} and {target}: missing reciprocal link; use docbokki link",
-            )
-
-
 def validate_links(record, index, links, plain, check_local_file, register):
     # Reserve planning IDs only in registers that use their namespaces.
-    extra = "R" if any(uid.startswith("R-") for uid in index) else ""
-    if record["type"] in ("roadmap", "milestone") or any(uid.startswith("M-") for uid in index):
-        extra += "M"
-    bare_id = re.compile(rf"(?<![A-Za-z0-9])(?:DS|[FDTA{extra}])-[0-9]{{5}}(?![A-Za-z0-9])")
+    enabled = kinds(2) | {kind_of(uid) for uid in index}
+    if record["type"] == "roadmap":
+        enabled.add("milestone")
+    bare_id = re.compile(rf"(?<![A-Za-z0-9]){id_pattern(enabled)}[0-9]{{5}}(?![A-Za-z0-9])")
     for value in plain:
         for match in bare_id.finditer(value):
             require(match.group() == record["uid"], f"link the document mentioned as {match.group()}")
@@ -326,7 +308,10 @@ def validate_links(record, index, links, plain, check_local_file, register):
             not path.is_absolute() and ".." not in path.parts and check_local_file(path),
             f"broken local link {link.href}",
         )
-        require(not path_uid(str(path)), "formal link requires a target ID")
+        uid = path_uid(str(path))
+        require(
+            not uid or kind_of(uid) in (kinds(4) - kinds(3)) - enabled, "formal link requires a target ID"
+        )
 
 
 def convert(old, source=None):

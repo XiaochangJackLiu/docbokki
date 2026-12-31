@@ -7,6 +7,10 @@ if [ -x .tools/bin/uv ]; then
 fi
 uv sync --managed-python --locked
 export PATH="$project/.venv/bin:$PATH"
+uv run --managed-python --locked python tests/ontology_rules.py
+uv run --managed-python --locked python tests/execution_upgrade.py
+uv run --managed-python --locked python tests/tasks.py
+uv run --managed-python --locked python tests/handoff.py
 sh tests/smoke.sh
 sh tests/ids.sh
 uv run --managed-python --locked python tests/markdown.py

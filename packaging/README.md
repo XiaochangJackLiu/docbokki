@@ -27,6 +27,10 @@ Open the generated `docs/index.md` to browse the records. Use `docbokki show ID`
 
 The default register supports five document types. To add Roadmaps and Milestones, upgrade all clients and CI to 0.4.0. In a version 2 `docs/` register, preview the change with `docbokki init --planning --dry-run`, then run `docbokki init --planning`. Older clients cannot read the resulting version 3 register. [Planning walkthrough](https://github.com/XiaochangJackLiu/docbokki/blob/v0.4.0/README.md#plan-a-release)
 
+## Hand off work
+
+The development version adds Plans and Tasks. Check for `--execution` in `docbokki init --help` before using this workflow. Update every client and CI job before opting into register v4. In an existing v2 or v3 project, preview with `docbokki init --execution --dry-run` and apply with `docbokki init --execution`. Use `docbokki next --json` to find an open Task whose prerequisites are done. [Walkthrough](https://github.com/XiaochangJackLiu/docbokki/blob/main/README.md#hand-off-unfinished-work)
+
 ## Use the matching Agent Skill
 
 With the CLI on PATH, install the matching skill for Codex from your project root using GitHub CLI.

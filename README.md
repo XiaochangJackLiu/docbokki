@@ -27,7 +27,7 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. Docbokki supports [seven document types](#seven-document-types). Five are available by default. [Enable planning](#plan-a-release) to add Roadmaps and Milestones.
+**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. The development version adds [Plans and Tasks](#hand-off-unfinished-work) for a total of [nine document types](#nine-document-types).
 
 ## Quickstart
 
@@ -120,7 +120,9 @@ After the quickstart, try this prompt.
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
-### Seven document types
+<a id="seven-document-types"></a>
+
+### Nine document types
 
 Choose the document that answers the question your team needs to settle.
 
@@ -133,6 +135,8 @@ Choose the document that answers the question your team needs to settle.
 | Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
 | Roadmap (`R`, optional) | What comes first? | Ship CSV now and add scheduled reports later. |
 | Milestone (`M`, optional) | Which features must we accept to meet the goal? | Accept CSV export and saved filters for the reporting release. |
+| Plan (`P`, v4) | What order should we try? | Verify the export before recording a tutorial. |
+| Task (`TK`, v4) | What action can I verify and hand off? | Check the first line against the expected headings. |
 
 See the [record guide](.agents/skills/docbokki/references/records.md) for link syntax, review and approval of a specific revision.
 
@@ -235,6 +239,50 @@ The initial count is **0 of 2 accepted**. The count changes as each Feature pass
 The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones) shows how to link a Milestone from a Roadmap and confirm completion. Completing a Milestone never publishes a package.
 
 </details>
+
+## Hand off unfinished work
+
+**Unreleased 0.5.0 workflow.** The published 0.4.0 CLI supports seven types. To try all nine, install this checkout in a separate environment with `uv tool install --python 3.13 /path/to/docbokki`. Verify that `docbokki init --help` lists `--execution`. Update every contributor and CI installation before changing a shared project. Older clients cannot validate register v4.
+
+In the CSV project from the quickstart, preview the upgrade and then enable execution. Both v2 and v3 can upgrade directly. No Roadmap or Milestone is required.
+
+```sh
+docbokki init --execution --dry-run
+docbokki init --execution
+```
+
+Save this text in `headings.md`. The opening paragraph describes one action. The Check tells the next person what to look for.
+
+```md
+Verify that the exported CSV has headings.
+
+## Check
+
+Open the exported file. The first line should be name,total.
+```
+
+Create a Task using the Feature ID from the quickstart. Use the Task ID printed by the CLI in place of `TK-00001`.
+
+```sh
+docbokki new task --title "Check headings" --feature F-00001 --body-file headings.md
+docbokki next
+docbokki state TK-00001 in-progress
+docbokki state TK-00001 paused --reason "The first line contains data" --next "Inspect the header writer"
+docbokki task TK-00001 --json
+```
+
+Commit the generated records, settings, attributes and index together. In another clone, `docbokki next` lists the paused Task separately. Resume it explicitly with `docbokki state TK-00001 in-progress`. Run the check yourself before recording [verification evidence](.agents/skills/docbokki/references/records.md#plans-and-tasks).
+
+For a second Task that requires the headings, use `docbokki depend TK-00002 TK-00001`. A Plan can prioritize either Task first. Only a completed prerequisite unblocks the second Task.
+
+```sh
+docbokki new plan --title "CSV handoff" --text "Verify the export before recording the tutorial." --task TK-00001 --task TK-00002
+docbokki plan P-00001
+```
+
+A draft shows a preview. Commit and review the Plan before activating it with `docbokki state P-00001 active --reviewed HEAD` if `HEAD` is the reviewed commit. Then compare `docbokki next --plan P-00001` with `docbokki next --feature F-00001`. The first follows the Plan’s order. The second uses Task ID order. Neither command claims work.
+
+The [bundled ontology](docs/architecture/A-00004-document-ontology.md) tells the CLI which links count as prerequisites, which records need review and which state changes are allowed. It ships with the validator. Projects need no ontology file.
 
 ## Develop the CLI
 

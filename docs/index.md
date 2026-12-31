@@ -10,11 +10,13 @@
 ## Milestones
 
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — active
+- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — planned
 
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft
 - [A-00003 Project knowledge and execution](architecture/A-00003-knowledge-and-execution.md "A-00003") — draft
+- [A-00004 Docbokki document ontology](architecture/A-00004-document-ontology.md "A-00004") — draft
 
 ## Features
 
@@ -33,11 +35,14 @@
 - [F-00014 Start CD after a version bump merges](features/F-00014/F-00014-version-bump-cd.md "F-00014") — delivered
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
+- [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — delivered
 
 ## Designs
 
 - [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — active
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
+- [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
+- [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
 
 ## Decisions
 

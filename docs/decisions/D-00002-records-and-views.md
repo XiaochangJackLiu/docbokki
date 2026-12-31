@@ -19,18 +19,40 @@ Give a concept its own record when it needs a stable link, contains an independe
 
 ## Apply the rule
 
-Keep the five existing types. Introduce these four candidates in stages. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes below are provisional.
+Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are the agreed additions for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. Use `P` for Plan and `TK` for Task. The [document ontology](../architecture/A-00004-document-ontology.md "A-00004") keeps Guide and other candidates outside the reserved namespaces.
 
-| Candidate | What an author records | What warrants a separate identity |
+| Record | What an author records | What warrants a separate identity |
 | --- | --- | --- |
 | Roadmap (`R`) | Outcomes, their priority and the reasons for ordering milestones | A team can revise direction or retire a plan while preserving its history. |
 | Milestone (`M`) | A delivery goal, its scope and an explicit completion decision | Scope can change independently of a release tag. Completion requires evidence that the goal was met. |
+| Plan (`P`) | An integration strategy and preferred Task order | Two teams can order the same work differently without changing its dependencies. |
 | Task (`TK`) | A bounded action, its owning Feature, prerequisites, handoff notes and verification | The action can be blocked, resumed, verified or canceled independently. |
-| Guide (`G`) | A procedure, prerequisites and a way to check the result | A shared procedure can need review or retirement independently of the Feature that introduced it. |
+| Guide | A procedure, prerequisites and a way to check the result | A shared procedure can need review or retirement independently of the Feature that introduced it. |
 
 A short checklist can stay in a Feature. A project vision can stay in an ordinary Markdown page. Introduce a Guide only when the procedure needs its own review history. Existing runbooks keep their paths until their authors choose to migrate them.
 
 Derive milestone counts, task availability, backlinks, search results and diagrams. A rendered roadmap combines authored priorities with those derived results. Regenerating it must leave the authored priorities intact. Keep release publication in the existing [release workflow](../features/F-00013/F-00013-release-automation.md "F-00013"). A milestone can span releases.
+
+## Why give a Plan its own record?
+
+A Task dependency tells us that a test must pass before a tutorial can be recorded. It cannot tell us whether to check keyboard navigation or filtering first when both are available. A Roadmap prioritizes outcomes, and a Milestone defines scope. Putting Task order in either would tie execution to release planning.
+
+Use a Plan when contributors need to share and review an order independently. For one action, a Task alone suffices. For a private sequence, keep a checklist. The [handoff design](../design/DS-00003-plan-task-handoff.md "DS-00003") tests this choice against two teams sharing work. A generated list can show available work, but only the team can explain and approve the order it prefers.
+
+## Agreed use of the ontology in 0.5.0
+
+Bundle one versioned ontology with the CLI. Use it for existing and new types, lifecycle rules, review requirements and structural relationships. Python parses documents, checks Git history and evidence, and traverses the validated graph. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") defines the boundary and verification plan.
+
+Maintaining a separate Python table alongside an advisory vocabulary would let the CLI and documentation disagree. Project-defined rules would also let the same record mean different things across repositories. Keep extensions out of 0.5.0. This choice requires packaging and checking the resource wherever the validator runs, including the staged hook. An invalid resource must stop validation and writes.
+
+## Agreed execution rules for 0.5.0
+
+1. **Review Plans independently.** A Plan has its own ID. Activation requires review of the exact committed rationale and ordered Task links. Reordering requires a fresh review. Task progress leaves the Plan receipt intact.
+2. **Allow standalone Tasks.** Each Task belongs to exactly one Feature. It can exist without a Plan or Milestone.
+3. **Share Tasks across Plans.** A Plan can list a Task once. Other Plans may place that same Task elsewhere. Its state, prerequisites and verification history live on the Task.
+4. **Keep paused work visible.** Show the reason and next step. Recommend only open Tasks with satisfied prerequisites. Resuming a paused Task requires an explicit action.
+5. **Accept reproducible manual checks.** A passing command or documented manual procedure can finish a Task. Both need a committed file, the tested revision, expected and observed results and a verdict. Feature acceptance retains its own evidence requirements.
+6. **Require an explicit upgrade.** Reading an existing register leaves it unchanged. Preview the migration before opting in and preserve earlier records and approval receipts.
 
 ## Agreed planning rules
 
@@ -44,7 +66,7 @@ Derive milestone counts, task availability, backlinks, search results and diagra
 - **Import every issue and status into Git.** This makes offline reporting convenient but creates two places to update the same state. Link to an external issue when that system owns execution.
 - **Generate the entire roadmap from versions and labels.** This exposes shipped scope but loses prioritization, deferred work and the reasons for a change in direction.
 
-Each new type adds parser, migration, validation and review costs. Start with Roadmap and Milestone. Keep the other candidates provisional until a real handoff demonstrates the need.
+Each new type adds parser, migration, validation and review costs. Check the proposed file formats against an actual handoff before implementation.
 
 ## Review before implementation
 

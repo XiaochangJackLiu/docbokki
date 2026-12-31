@@ -1,1 +1,5 @@
 records/** text eol=lf
+/src/docbokki/ontology.yaml text eol=lf
+/docs/ontology/docbokki.yaml text eol=lf
+/packaging/README.md text eol=lf
+/pyproject.toml text eol=lf

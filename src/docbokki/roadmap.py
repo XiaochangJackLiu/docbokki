@@ -70,12 +70,13 @@ def after_transition(records, primary, replacement):
     return primary if primary in active else next(iter(active), None)
 
 
-def display(root, records, primary, uid, as_json):
+def display(root, graph, primary, uid, as_json):
+    records = graph.records
     selected = uid if uid is not None else primary
     plans = [milestone.summary(r) for _, r in sorted(records.items()) if r["type"] == "roadmap"]
     plan = next((p for p in plans if p["id"] == selected), None)
     require(selected is None or plan, f"unknown Roadmap {selected}")
-    priorities = sections(records[selected]["text"]) if plan else []
+    priorities = graph.content[selected] if plan else []
     view = dict(
         primary_id=primary,
         selected_id=selected,
@@ -89,7 +90,7 @@ def display(root, records, primary, uid, as_json):
         for outcome in section["outcomes"]:
             if target := outcome["milestone_id"]:
                 linked = True
-                goal = milestone.projection(records[target], records)
+                goal = milestone.projection(records[target], graph)
                 outcome["milestone"] = goal
                 members.update(dict.fromkeys(f["id"] for f in goal["features"]))
     if linked:

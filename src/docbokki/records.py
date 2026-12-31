@@ -10,10 +10,9 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import milestone, roadmap
+from . import execution, milestone, roadmap, work
 from .documents import (
     DOCS,
-    FOLDERS,
     SLUG,
     UID,
     add_reference,
@@ -30,13 +29,11 @@ from .documents import (
     path_uid,
     references,
     require,
-    validate_design_links,
     validate_references,
 )
 from .git import git, parent_revisions
+from .graph import Graph
 from .identity import (
-    DRAFT,
-    REVISIONED,
     allocate,
     blob_record,
     checked_parents,
@@ -48,19 +45,21 @@ from .identity import (
     validate_branch_links,
 )
 from .locking import locked
+from .ontology import DRAFT, REVIEW_FROM, REVIEWED_STATES, REVISIONED, STATES
 from .project import (
     ATTRIBUTES,
     CONFIG,
     INDEX,
     MILESTONE_RULE,
-    PLANNING,
     discover,
+    folders,
     has_lf_rules,
     initialize,
     lf_guidance,
     planning_config,
     planning_selection,
     read_scaffold,
+    register_version,
     relocated_descendant,
     render_index,
     validate_scaffold,
@@ -69,26 +68,6 @@ from .project import (
 from .staged import read_staged
 from .transactions import apply_changes, journal_path, recover
 
-# The first state in each mapping is the initial state.
-STATES = {
-    "feature": {
-        "planned": ("active",),
-        "active": ("delivered",),
-        "delivered": ("accepted",),
-        "accepted": (),
-    },
-    "architecture": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "milestone": {"planned": ("active",), "active": ("completed",), "completed": ()},
-    "roadmap": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "design": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "decision": {
-        "proposed": ("accepted", "rejected"),
-        "accepted": ("superseded",),
-        "rejected": (),
-        "superseded": (),
-    },
-    "term": {"draft": ("active",), "active": ("retired",), "retired": ()},
-}
 PR = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*")
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 FEATURE_FIELDS = {"pull_requests", "evidence"}
@@ -102,7 +81,8 @@ def read_all(root, register):
     index = {}
     base = root / register
     require(not base.is_symlink(), f"{register} cannot be a symlink")
-    for folder_name in FOLDERS.values():
+    version = register_version(read_scaffold(root, register), register)
+    for folder_name in folders(version):
         folder = base / folder_name
         require(not folder.is_symlink(), f"unexpected symlink at {folder.name}")
         require(not folder.exists() or folder.is_dir(), f"expected directory {folder}")
@@ -110,7 +90,7 @@ def read_all(root, register):
             continue
         for entry in sorted(folder.iterdir()):
             if entry.name.startswith(".docbokki-tmp-") or (
-                register == DOCS and not formal_name(entry.name)
+                register == DOCS and not formal_name(entry.name, version)
             ):
                 continue
             require(not entry.is_symlink(), f"unexpected symlink at {entry.name}")
@@ -150,8 +130,15 @@ def read_all(root, register):
                     and root / location(record, register) == path,
                     f"{uid}: filename and front matter disagree",
                 )
-                if record.get("approval") is not None:
-                    require(data == encoded(record), f"{uid}: approved file bytes changed")
+                if record.get("approval") is not None or (
+                    record.get("type") == "task" and record.get("state") in ("done", "canceled")
+                ):
+                    require(
+                        data == encoded(record),
+                        f"{uid}: approved file bytes changed"
+                        if record.get("approval")
+                        else f"{uid}: closed Task bytes changed",
+                    )
                 index[uid] = record
     for record in index.values():
         validate(root, record, index, register)
@@ -224,6 +211,10 @@ def validate(root, record, index, register, *, staged_file=None):
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
     if kind == "feature":
         fields |= FEATURE_FIELDS
+    if kind == "task":
+        fields.add("evidence")
+        if "invalidated_attempts" in record:
+            fields.add("invalidated_attempts")
     if "migrated_from" in record:
         fields.add("migrated_from")
         validate_legacy_source(root, record, record["migrated_from"])
@@ -245,8 +236,10 @@ def validate(root, record, index, register, *, staged_file=None):
 
     def local_file(relative):
         path = (root / relative).resolve()
-        return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
+        return path.is_relative_to(root) and path.is_file()
 
+    if kind == "task":
+        execution.validate_task(root, record)
     if kind == "roadmap":
         require(
             not any(target.startswith("M-") for target in derived_ids(record["title"])),
@@ -280,26 +273,6 @@ def validate(root, record, index, register, *, staged_file=None):
         require(
             "acceptance" in stages, "acceptance requires a verification command and its observed result"
         )
-
-
-REVIEW_FROM = {
-    "feature": "delivered",
-    "decision": "proposed",
-    "term": "draft",
-    "architecture": "draft",
-    "design": "draft",
-    "roadmap": "draft",
-    "milestone": "active",
-}
-REVIEWED_STATES = {
-    "feature": {"accepted"},
-    "decision": {"accepted", "superseded"},
-    "term": {"active", "retired"},
-    "architecture": {"active", "retired"},
-    "design": {"active", "retired"},
-    "roadmap": {"active", "retired"},
-    "milestone": {"completed"},
-}
 
 
 def validate_approval(root, record, register):
@@ -386,7 +359,13 @@ def parse_args():
     cmds = cli.add_subparsers(dest="action", required=True)
     init = cmds.add_parser("init", help="initialize a register in the current Git worktree root")
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
-    init.add_argument(
+    upgrades = init.add_mutually_exclusive_group()
+    upgrades.add_argument(
+        "--execution",
+        action="store_true",
+        help="enable Plan and Task records in an existing docs/ register",
+    )
+    upgrades.add_argument(
         "--planning", action="store_true", help="enable Roadmaps in an existing docs/ register"
     )
     plan = cmds.add_parser("roadmap", help="read a plan or select the primary Roadmap")
@@ -396,6 +375,15 @@ def parse_args():
     goal = cmds.add_parser("milestone", help="inspect scope, accepted Features and readiness")
     goal.add_argument("uid")
     goal.add_argument("--json", action="store_true")
+    for name in ("plan", "task"):
+        detail = cmds.add_parser(name, help=f"inspect a {name.title()} and its handoff")
+        detail.add_argument("uid")
+        detail.add_argument("--json", action="store_true")
+    upcoming = cmds.add_parser("next", help="recommend available work without claiming it")
+    selector = upcoming.add_mutually_exclusive_group()
+    selector.add_argument("--feature", metavar="ID")
+    selector.add_argument("--plan", metavar="ID")
+    upcoming.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -404,6 +392,10 @@ def parse_args():
         action="append",
         default=[],
         help="affected Feature for a Design or member of a Milestone, repeatable",
+    )
+    new.add_argument("--depends-on", action="append", default=[], metavar="TASK")
+    new.add_argument(
+        "--task", action="append", default=[], metavar="ID", help="ordered Plan step, repeatable"
     )
     new.add_argument("--title", required=True)
     new.add_argument("--slug", help="immutable short name, e.g. offline-install")
@@ -419,6 +411,12 @@ def parse_args():
     state = cmds.add_parser("state", help="advance a record along its lifecycle")
     state.add_argument("uid")
     state.add_argument("target")
+    state.add_argument("--reason")
+    state.add_argument("--next")
+    dependency = cmds.add_parser("depend", help="make a Task depend on a prerequisite Task")
+    dependency.add_argument("uid")
+    dependency.add_argument("target", metavar="PREREQUISITE")
+    dependency.add_argument("--remove", action="store_true")
     state.add_argument(
         "--replace-primary",
         metavar="ID",
@@ -432,11 +430,16 @@ def parse_args():
     link.add_argument("target")
     evidence = cmds.add_parser("evidence", help="record a committed artifact or a verification result")
     evidence.add_argument("uid")
-    evidence.add_argument("stage", choices=["delivery", "acceptance"])
+    evidence.add_argument("stage", choices=["delivery", "acceptance", "verification"])
     evidence.add_argument("--commit", required=True)
     evidence.add_argument("--path", required=True)
-    evidence.add_argument("--note", required=True)
-    evidence.add_argument("--command")
+    evidence.add_argument("--note")
+    method = evidence.add_mutually_exclusive_group()
+    method.add_argument("--command")
+    method.add_argument("--procedure")
+    evidence.add_argument("--expected")
+    evidence.add_argument("--observed")
+    evidence.add_argument("--verdict", choices=["failed", "passed"])
     show = cmds.add_parser("show", help="print the Markdown document or its machine projection")
     show.add_argument("uid")
     show.add_argument("--json", action="store_true")
@@ -455,6 +458,9 @@ def parse_args():
 
 
 def add_open_link(source, target):
+    if source["type"] == "plan" and target["type"] == "task":
+        execution.append_step(source, {target["uid"]: target}, target["uid"])
+        return
     if source["type"] == "milestone":
         milestone.add_member(source, target)
         return
@@ -473,8 +479,26 @@ def change(root, args, record, ours, index, register):
     if kind in REVISIONED and state == "draft" and record["uid"] in ours:
         previous = blob_record(root, ours[record["uid"]].blob)
         require(previous["state"] != "active", "commit the reopened revision before editing")
+    if args.action == "depend":
+        require(kind == "task", "depend requires a Task")
+        execution.depend(record, index, args)
+        return
+    if args.action == "evidence":
+        if kind == "task":
+            execution.observe(root, record, args)
+            return
+        require(
+            args.stage != "verification"
+            and args.note is not None
+            and all(v is None for v in (args.procedure, args.expected, args.observed, args.verdict)),
+            "Feature evidence requires --note and delivery or acceptance",
+        )
     if args.action == "state":
         require(args.target in STATES[kind][state], f"invalid transition {state} -> {args.target}")
+        if kind == "task":
+            execution.transition(record, args)
+        else:
+            require(args.reason is None and args.next is None, "--reason and --next apply to Tasks")
         approving = state == REVIEW_FROM[kind] and args.target in REVIEWED_STATES[kind]
         if approving:
             require(args.reviewed, "review the committed candidate and supply --reviewed REV")
@@ -489,6 +513,11 @@ def change(root, args, record, ours, index, register):
                 uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
                 f"{uid}: reviewed version must belong to this allocation",
             )
+            if kind == "plan":
+                require(
+                    reviewed[uid].prior_reviews == ours[uid].prior_reviews,
+                    "review the reopened Plan revision",
+                )
             path = location(record, register)
             reviewed_path = location(record, reviewed[uid].register)
             blob = git(root, "rev-parse", "--verify", f"{commit}:{reviewed_path.as_posix()}")
@@ -508,7 +537,9 @@ def change(root, args, record, ours, index, register):
         record["state"] = args.target
     elif args.action == "edit":
         require(
-            state == next(iter(STATES[kind])) or (kind in ("feature", "milestone") and state == "active"),
+            state == DRAFT[kind]
+            or (kind == "task" and state == "paused")
+            or (kind in ("feature", "milestone") and state == "active"),
             f"content is closed in {state}",
         )
         require(args.title is not None or args.text is not None, "supply --title or --text")
@@ -548,7 +579,7 @@ def change(root, args, record, ours, index, register):
             entries.append(item)
 
 
-def renumber(root, uid, index, ours, incoming, register, primary):
+def renumber(root, uid, index, ours, incoming, register, primary, version):
     require(uid in collisions(ours, incoming), f"{uid} has no independent allocation on both branches")
     record = index[uid]
     kind = record["type"]
@@ -610,7 +641,7 @@ def renumber(root, uid, index, ours, incoming, register, primary):
     changes[location(replacement, register)] = (None, record_bytes(replacement))
     del index[uid]
     index[new] = replacement
-    validate_design_links(index)
+    Graph(index, version, primary)
     for ref in index.values():
         validate(root, ref, index, register)
     if (root / register / CONFIG).exists():
@@ -622,10 +653,11 @@ def renumber(root, uid, index, ours, incoming, register, primary):
 
 def publish(root, register, scaffold, index, changes, primary):
     config, listing = register / CONFIG, register / INDEX
+    Graph(index, register_version(scaffold, register), primary)
     if config in scaffold:
         proposed = {listing: render_index(index, register, primary)}
-        if register == DOCS and scaffold[config].startswith(PLANNING):
-            proposed[config] = planning_config(primary)
+        if register_version(scaffold, register) >= 3:
+            proposed[config] = planning_config(primary, register_version(scaffold, register) == 4)
             attr = register / ATTRIBUTES
             if any(r["type"] == "milestone" for r in index.values()) and not has_lf_rules(
                 scaffold[attr], planning=True, milestones=True
@@ -651,7 +683,7 @@ def main():
             if journal_path(root).exists():
                 require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
                 recover(root)
-            initialize(root, args.dry_run, read_all, args.planning)
+            initialize(root, args.dry_run, read_all, args.planning, args.execution)
             return
         staged = args.action == "check" and args.staged
         if staged:
@@ -663,15 +695,22 @@ def main():
         tree = git(root, "write-tree") if staged else None
         register = discover(root, tree=tree)
         parents = checked_parents(root)
-        index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
-        validate_design_links(index)
         scaffold = {}
-        if not staged:
+        if staged:
+            index, format_version = read_staged(root, tree, register, validate)
+        else:
+            index = read_all(root, register)
             scaffold = read_scaffold(root, register)
             if args.action == "list" and args.markdown:
                 planning, primary = planning_selection(scaffold, index, register)
             else:
                 planning, primary = validate_scaffold(scaffold, index, register)
+            format_version = register_version(scaffold, register)
+            graph = Graph(index, format_version, primary)
+        require(
+            format_version == 4 or all(p.version < 4 for p in parents),
+            "cannot downgrade an execution register",
+        )
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
         if relocating:
             if len(parents) > 1:
@@ -703,13 +742,17 @@ def main():
                 compatible(root, ours, incoming)
                 print("OK: compatible ID allocations")
             else:
-                renumber(root, args.uid, index, ours, incoming, register, primary)
+                renumber(root, args.uid, index, ours, incoming, register, primary, format_version)
             return
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
+        if args.action in ("next", "plan", "task"):
+            require(format_version >= 4, "enable execution with docbokki init --execution")
+            work.display(root, graph, args)
+            return
         if args.action == "milestone":
-            milestone.display(root, index, args.uid, args.json)
+            milestone.display(root, graph, args.uid, args.json)
             return
         if args.action == "roadmap":
             if args.uid == "primary":
@@ -721,7 +764,7 @@ def main():
                 require(args.selection is None, "usage: docbokki roadmap [ID] [--json]")
                 if not planning and not args.json and args.uid is None:
                     print("Enable planning with docbokki init --planning in a version 2 docs/ register.")
-                roadmap.display(root, index, primary, args.uid, args.json)
+                roadmap.display(root, graph, primary, args.uid, args.json)
             return
         if args.action == "list":
             if args.markdown:
@@ -737,6 +780,8 @@ def main():
             return
         if args.action == "new":
             require(nonempty(args.title) and nonempty(args.text), "title and text are required")
+            require(args.type == "plan" or not args.task, "--task requires a Plan")
+            require(args.type == "task" or not args.depends_on, "--depends-on requires a Task")
             if args.type == "roadmap":
                 require(planning, "Roadmaps require docbokki init --planning in a docs/ register")
                 if not args.body_file:
@@ -765,8 +810,9 @@ def main():
                     all(index[f]["state"] != "accepted" for f in args.feature),
                     "cannot change an accepted Feature",
                 )
-            else:
-                require(not args.feature, "--feature applies only to a Design or Milestone")
+            elif args.type != "task":
+                require(not args.feature, "--feature applies only to a Design or Milestone or Task")
+            require(args.type in graph.enabled, "this type requires docbokki init --execution")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
             record = dict(
@@ -780,6 +826,10 @@ def main():
                 state=DRAFT[args.type],
                 approval=None,
             )
+            if args.type == "plan":
+                execution.create_plan(record, index, args)
+            if args.type == "task":
+                execution.create_task(record, index, args)
             if args.type == "feature":
                 record.update(pull_requests=[], evidence=[])
         else:
@@ -791,7 +841,10 @@ def main():
                 else:
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
+            original = execution.basis(record) if record["type"] == "task" else None
             change(root, args, record, ours, index, register)
+            if original and original != execution.basis(record) and record["evidence"]:
+                record["invalidated_attempts"] = len(record["evidence"])
             if args.action == "state":
                 if record["type"] == "roadmap":
                     primary = roadmap.after_transition(index, primary, args.replace_primary)
@@ -834,8 +887,7 @@ def main():
             path = location(updated_record, register)
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
-        validate_design_links(index)
-        if creating and record["type"] in ("roadmap", "milestone"):
+        if creating and record["type"] in ("roadmap", "milestone", "plan", "task"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:

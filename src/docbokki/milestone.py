@@ -74,8 +74,10 @@ def summary(record):
     )
 
 
-def projection(record, records):
-    goal, ids, _ = parse(record)
+def projection(record, graph):
+    records = graph.records
+    goal = graph.content[record["uid"]][0]
+    ids = graph.targets("scope_members", record["uid"])
     counts = progress(ids, records)
     ready = record["state"] == "active" and bool(ids) and not counts["outstanding_ids"]
     return dict(
@@ -99,13 +101,12 @@ def status(view):
     return f"{view['accepted']} of {view['total']} accepted, {suffix}"
 
 
-def display(root, records, uid, as_json):
+def display(root, graph, uid, as_json):
+    records = graph.records
     require(uid in records and records[uid]["type"] == "milestone", f"unknown Milestone {uid}")
     record = records[uid]
-    plans = [summary(r) for _, r in sorted(records.items()) if r["type"] == "roadmap" and uid in r["links"]]
-    view = dict(
-        **projection(record, records), **checkout(root), roadmaps=plans, approval=record["approval"]
-    )
+    plans = [summary(records[node[0]]) for node in sorted(graph.sources("leading_milestone", uid))]
+    view = dict(**projection(record, graph), **checkout(root), roadmaps=plans, approval=record["approval"])
     if as_json:
         print(json.dumps(view, indent=2, ensure_ascii=False))
         return

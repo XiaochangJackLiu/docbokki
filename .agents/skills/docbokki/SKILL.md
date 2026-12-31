@@ -1,6 +1,6 @@
 ---
 name: docbokki
-description: Register and review linked Markdown records in Git. Use for Architecture, Features, Designs, Decisions, Terms, acceptance evidence and exact-version approval. In planning-enabled projects, inspect Roadmap priorities and Milestone scope and readiness.
+description: Register and review linked Markdown records in Git. Use for Architecture, Features, Designs, Decisions, Terms, acceptance evidence and exact-version approval. Inspect Roadmap priorities and Milestone readiness. In execution-enabled projects, follow Plans, Task prerequisites, next actions and handoffs.
 license: MIT
 metadata:
   version: "0.4.0"
@@ -35,8 +35,16 @@ For a new project, run `docbokki init --dry-run` and then `docbokki init` from t
 | Term (T) | Define a canonical project term in its specific context. Link uses of the term to that definition. |
 | Roadmap (R, planning enabled) | Order outcomes under Now, Next and Later. |
 | Milestone (M, planning enabled) | Set a goal and list the Features that count toward it. |
+| Plan (P, execution enabled) | Review a preferred Task order across Features. |
+| Task (TK, execution enabled) | Track a verifiable action for exactly one Feature. |
 
 A GitHub pull request links a Feature to code review or delivery. The register stores its URL on the Feature.
+
+## Resume work
+
+Published 0.4.0 supports registers through v3. Execution requires the development CLI with `--execution` in `docbokki init --help` and a v4 register. Only enable it with project approval after every checkout and CI job supports v4. Follow the [Plans and Tasks guide](references/records.md#plans-and-tasks).
+
+Read `docbokki next --json`, optionally scoped with `--plan ID` or `--feature ID`. Check the revision, local changes, blockers and paused work. Inspect `docbokki task ID --json` before starting. A recommendation never claims work. Resume paused work explicitly and record actual observations, including failed checks. Completing a Task leaves Feature acceptance and release decisions separate.
 
 ## Review a plan
 

@@ -37,7 +37,7 @@ def main():
 
         # Check staged register bytes with the staged validator, even with unstaged code edits.
         package = "src/docbokki"
-        paths = git("ls-files", "-z", "--", f"{package}/*.py").split(b"\0")
+        paths = git("ls-files", "-z", "--", f"{package}/*.py", f"{package}/ontology.yaml").split(b"\0")
         for name in filter(None, paths):
             relative = Path(os.fsdecode(name)).relative_to(Path(package).parent)
             target = Path(temp) / relative

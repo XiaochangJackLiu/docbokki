@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from .documents import (
+    DOCS,
     LEGACY,
     PREFIX,
     add_reference,
@@ -17,22 +18,13 @@ from .documents import (
     location,
     path_uid,
     require,
-    validate_design_links,
     validate_references,
 )
+from .execution import preserve_task
 from .git import git, parent_revisions
-from .project import verify_relocation, verify_relocation_merge
-
-REVISIONED = ("architecture", "design", "roadmap")
-DRAFT = {
-    "feature": "planned",
-    "decision": "proposed",
-    "term": "draft",
-    "architecture": "draft",
-    "design": "draft",
-    "roadmap": "draft",
-    "milestone": "planned",
-}
+from .graph import Graph
+from .ontology import MIN_VERSION, REVIEWED_STATES, REVISIONED, STATES
+from .project import CONFIG, register_version, verify_relocation, verify_relocation_merge
 
 
 def common_directory(root):
@@ -62,14 +54,29 @@ def issued_ids(root):
         "--reflog",
         "--full-history",
         "-m",
-        "--format=",
+        "--format=commit:%H",
         "--name-only",
         "--no-renames",
         "--",
         "records",
         "docs",
     )
-    return {uid for name in names.splitlines() if (uid := path_uid(name))}
+    result = set()
+    for name in names.splitlines():
+        if name.startswith("commit:"):
+            commit = name.removeprefix("commit:")
+        elif uid := path_uid(name):
+            # A phase plan could have a canonical-looking name long before opt-in.
+            if MIN_VERSION[kind_of(uid)] >= 4 and not execution_tree(root, commit):
+                continue
+            result.add(uid)
+    return result
+
+
+@cache
+def execution_tree(root, commit):
+    config = git(root, "ls-tree", commit, "--", "docs/docbokki.toml")
+    return bool(config) and config_version(root, config.split()[2]) == 4
 
 
 def allocate(root, kind, index, write_file):
@@ -101,6 +108,8 @@ def protected(record):
 
 def preserve_approval(root, uid, entry, current, parents=()):
     old = blob_record(root, entry.blob)
+    if old.get("type") == "task":
+        preserve_task(old, current)
     if current and old.get("slug"):
         require(old["slug"] == current.get("slug"), f"{uid}: slug is immutable")
         require(
@@ -146,12 +155,9 @@ def preserve_approval(root, uid, entry, current, parents=()):
         )
         return
     # The only subsequent operation is a terminal lifecycle transition.
-    allowed = {"accepted": "superseded", "active": "retired"}
-    if old["type"] == "feature":
-        allowed = {}
+    allowed = set(STATES[old["type"]][old["state"]]) & REVIEWED_STATES[old["type"]]
     require(
-        current["state"] in (old["state"], allowed.get(old["state"]))
-        and {**current, "state": old["state"]} == old,
+        current["state"] in {old["state"], *allowed} and {**current, "state": old["state"]} == old,
         f"{uid}: cannot replace an approved version or its ID",
     )
 
@@ -188,6 +194,12 @@ def compatible(root, left, right):
         if left[uid].blob == right[uid].blob:
             continue
         first, second = blob_record(root, left[uid].blob), blob_record(root, right[uid].blob)
+        if (
+            first.get("type") == "task"
+            and first.get("state") in ("done", "canceled")
+            and second.get("state") in ("done", "canceled")
+        ):
+            require(first == second, f"{uid}: branches closed the Task differently")
         if protected(first) and protected(second):
             require(
                 {**first, "state": second["state"]} == second
@@ -195,6 +207,20 @@ def compatible(root, left, right):
                 or right[uid].blob in left[uid].prior_reviews,
                 f"{uid}: branches approved different versions; review the divergence before integration",
             )
+
+
+class Snapshot(dict):
+    """Carry settings with a historical tree, including an empty register."""
+
+    def __init__(self, version=2):
+        super().__init__()
+        self.version = version
+
+
+@cache
+def config_version(root, blob):
+    data = subprocess.check_output(["git", "-C", root, "cat-file", "blob", blob])
+    return register_version({DOCS / CONFIG: data}, DOCS)
 
 
 @cache
@@ -215,7 +241,7 @@ def history(root, tip):
         "records",
         "docs",
     ).splitlines()
-    view = {}
+    view = Snapshot()
     for line in lines:
         commit, *parents = line.split()
         trees = [snapshots[p] for p in parents]
@@ -225,12 +251,16 @@ def history(root, tip):
         for i, left in enumerate(trees):
             for right in trees[i + 1 :]:
                 compatible(root, left, right)
-        view = {}
-        raw = git(root, "ls-tree", "-r", commit, "--", "records", "docs")
-        for row in raw.splitlines():
+        rows = git(root, "ls-tree", "-r", commit, "--", "records", "docs").splitlines()
+        version = next(
+            (config_version(root, row.split()[2]) for row in rows if row.endswith("\tdocs/docbokki.toml")),
+            2,
+        )
+        view = Snapshot(version)
+        for row in rows:
             meta, name = row.split("\t", 1)
             uid = path_uid(name)
-            if uid:
+            if uid and MIN_VERSION[kind_of(uid)] <= version:
                 require(uid not in view, f"{uid}: duplicate formal paths in {commit}")
                 blob = meta.split()[2]
                 record = blob_record(root, blob)
@@ -298,13 +328,14 @@ def checked_parents(root):
                 compatible(root, parent, view)
         parents.append(view)
     require(not git(root, "ls-files", "-u", "--", "records", "docs"), "unresolved record conflicts")
-    return parents or [{}]
+    return parents or [Snapshot()]
 
 
 def validate_branch_links(root, view, tip=None):
     index = {uid: blob_record(root, entry.blob) for uid, entry in view.items()}
 
-    validate_design_links(index)
+    if all(r.get("schema") == 3 for r in index.values()):
+        Graph(index, view.version)
 
     def local_file(relative):
         if tip is None:

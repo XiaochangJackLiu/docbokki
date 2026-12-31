@@ -53,6 +53,14 @@ def test_commits(repo):
     run(repo, "git", "add", register)
     run(repo, "git", "commit", "-qm", "Review disposable fixture")
     before = run(repo, "git", "rev-parse", "HEAD")
+    rules = repo / "src/docbokki/ontology.yaml"
+    contents = rules.read_bytes()
+    rules.write_bytes(b"ontology_version: invalid\n")
+    run(repo, "git", "add", rules)
+    rules.write_bytes(contents)
+    run(repo, "git", "commit", "-qm", "Invalid staged resource", error="ontology.yaml")
+    run(repo, "git", "add", rules)
+
     probe = repo / "probe.py"
     probe.write_text("value=1\n")
     run(repo, "git", "add", "probe.py")
@@ -96,7 +104,9 @@ def test_commits(repo):
     feature.write_bytes(bad)
     (repo / "unrelated.py").write_text("invalid python syntax!\n")
     probe.write_text("value=broken\n")
+    rules.write_bytes(b"ontology_version: invalid\n")
     run(repo, "git", "commit", "-qm", "Valid staged content")
+    rules.write_bytes(contents)
     assert run(repo, "git", "show", "HEAD:probe.py") == "value = 1"
     assert feature.read_bytes() == bad and probe.read_text() == "value=broken\n"
     print("PASS real Git hook rejects staged format, lint, broken links, markers and approval tampering")
@@ -458,6 +468,7 @@ def test_distribution(tmp, repo):
     (wheel,) = (tmp / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
         assert "docbokki/records.py" in archive.namelist()
+        assert "docbokki/ontology.yaml" in archive.namelist()
         (metadata,) = (name for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
         requires_python = BytesParser().parsebytes(archive.read(metadata))["Requires-Python"]
         assert {clause.strip() for clause in requires_python.split(",")} == {">=3.13.5", "<3.14"}
