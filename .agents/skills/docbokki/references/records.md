@@ -26,7 +26,7 @@ Use repository-relative paths for local supporting files and absolute HTTP(S) UR
 
 ## Roadmaps
 
-Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use docbokki 0.5.0 on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
+Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Planning requires docbokki 0.4.0 or later on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
 
 Create a draft with `docbokki new roadmap --title Product --text "Plan the next release."`. This creates three empty sections. For a complete body use `--body-file FILE` with an introduction and the following headings in order. Omit the H1 and front matter.
 

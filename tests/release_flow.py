@@ -18,6 +18,41 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "scripts"))
 flow = importlib.import_module("release_flow")
 index = importlib.import_module("release_index")
+docs = importlib.import_module("check_release_docs")
+
+
+class ReleaseDocsTest(unittest.TestCase):
+    def test_review_before_bumping_package(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(chdir(temp))
+        Path("pyproject.toml").write_text('[project]\nversion = "1.2.2"\n')
+        Path("CHANGELOG.md").write_text("## 1.2.3\n\nTry the [guide](README.md).\n")
+        skill = Path(".agents/skills/docbokki/SKILL.md")
+        package = Path("packaging/README.md")
+        readme = Path("README.md")
+        install = "uv tool install 'docbokki==1.2.3'\ngh skill install owner/repo docbokki@v1.2.3\n"
+        tag = f"https://github.com/{flow.REPO}/blob/v1.2.3/"
+        for path in (skill, package, readme):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(install)
+        skill.write_text('---\nmetadata:\n  version: "1.2.3"\n---\n' + install)
+        package.write_text(install + f"[Guide]({tag}README.md)")
+        self.assertEqual(docs.review("1.2.3"), f"Try the [guide]({tag}README.md).")
+        for path, old, new in (
+            (readme, install, install + "docbokki==1.2.2"),
+            (package, "docbokki@v1.2.3", ""),
+            (package, "/blob/v1.2.3/", "/blob/v1.2.2/"),
+            (package, install, install + f"[Latest]({tag.replace('v1.2.3', 'main')}README.md)\n"),
+            (skill, '"1.2.3"', '"1.2.2"'),
+            (skill, "docbokki@v1.2.3", "docbokki@v1.2.2"),
+            (Path("CHANGELOG.md"), "## 1.2.3", "## Unreleased"),
+        ):
+            with self.subTest(path=path, old=old):
+                original = path.read_text()
+                path.write_text(original.replace(old, new))
+                with self.assertRaises(ValueError):
+                    docs.review("1.2.3")
+                path.write_text(original)
 
 
 class ReleaseTest(unittest.TestCase):

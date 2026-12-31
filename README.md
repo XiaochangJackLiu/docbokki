@@ -154,7 +154,7 @@ See the [record guide](.agents/skills/docbokki/references/records.md) for link s
 
 Use a Roadmap to order priorities and a Milestone to track the Features needed to meet one goal. You can use either one independently.
 
-**Before enabling planning**, update the CLI on every checkout and in CI to 0.5.0. Planning upgrades a version 2 `docs/` register to version 3. Version 0.3.3 cannot read that format. Legacy `records/` registers cannot upgrade directly.
+**Before enabling planning**, confirm every checkout and CI job uses docbokki 0.4.0 or later. Planning upgrades a version 2 `docs/` register to version 3. Version 0.3.3 cannot read that format. Legacy `records/` registers cannot upgrade directly.
 
 From your project root, preview the changes, then apply them and commit the updated settings and attributes together.
 

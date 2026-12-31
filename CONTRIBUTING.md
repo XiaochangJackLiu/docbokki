@@ -51,4 +51,6 @@ After review and passing checks, merge with a method that preserves the original
 
 ## Releases
 
-The repository owner personally merges release PRs to authorize automatic release preparation. For releases after 0.3.3, use the [reviewed release runbook](docs/features/F-00013/release-runbook.md). It explains which version-changing merges enter CD after native CI, the two deployment approvals and fixed-commit recovery.
+Before editing the package version, follow the [version bump checklist](docs/features/F-00013/release-runbook.md#prepare-a-version-bump). Review both READMEs, the changelog and the agent skill together. Include the checks and release notes preview in the PR.
+
+The repository owner personally merges release PRs to authorize automatic release preparation. The [release runbook](docs/features/F-00013/release-runbook.md) covers native CI, the two deployment approvals and fixed-commit recovery.

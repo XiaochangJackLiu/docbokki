@@ -25,7 +25,7 @@ Open the generated `docs/index.md` to browse the records. Use `docbokki show ID`
 
 ## Plan a release
 
-The default register supports five document types. To add Roadmaps and Milestones, upgrade all clients and CI to 0.5.0. In a version 2 `docs/` register, preview the change with `docbokki init --planning --dry-run`, then run `docbokki init --planning`. Older clients cannot read the resulting version 3 register. [Planning walkthrough](https://github.com/XiaochangJackLiu/docbokki/blob/v0.5.0/README.md#plan-a-release)
+The default register supports five document types. Roadmaps and Milestones require docbokki 0.4.0 or later on every checkout and in CI. In a version 2 `docs/` register, preview the change with `docbokki init --planning --dry-run`, then run `docbokki init --planning`. This upgrades the register to version 3. [Planning walkthrough](https://github.com/XiaochangJackLiu/docbokki/blob/v0.5.0/README.md#plan-a-release)
 
 ## Hand off work
 
