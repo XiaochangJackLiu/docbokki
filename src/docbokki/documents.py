@@ -12,26 +12,16 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-PREFIX = {
-    "feature": "F",
-    "decision": "D",
-    "term": "T",
-    "architecture": "A",
-    "design": "DS",
-    "roadmap": "R",
-    "milestone": "M",
-}
-FOLDERS = {
-    "feature": "features",
-    "decision": "decisions",
-    "term": "terms",
-    "architecture": "architecture",
-    "design": "design",
-    "roadmap": "roadmaps",
-    "milestone": "milestones",
-}
+from .ontology import FOLDERS, PREFIX, RECORDS
+
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
-UID = re.compile(r"(?:DS|[FDTARM])-(?!00000)[0-9]{5}")
+
+
+def id_pattern(kinds):
+    return "(?:" + "|".join(sorted(PREFIX[k] for k in kinds)) + ")-"
+
+
+UID = re.compile(id_pattern(PREFIX) + r"(?!00000)[0-9]{5}")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 MILESTONE_ID = re.compile(r"M-[0-9]{5}")
 FRONT_FIELDS = (
@@ -64,7 +54,10 @@ DOCS = Path("docs")
 
 def formal_name(name):
     # Reserve the new namespaces even when the numeric suffix is malformed.
-    return UID.match(name) is not None or re.match(r"(?:A|DS|R|M)-[0-9]", name) is not None
+    return (
+        UID.match(name) is not None
+        or re.match(id_pattern(set(PREFIX) - {"feature", "term", "decision"}) + "[0-9]", name) is not None
+    )
 
 
 def kind_of(uid):
@@ -74,7 +67,7 @@ def kind_of(uid):
 def filename(uid, slug=None, register=LEGACY):
     kind = kind_of(uid)
     folder = register / FOLDERS[kind]
-    if kind == "feature":
+    if RECORDS[kind]["layout"] == "feature_directory":
         folder /= uid
     return folder / (f"{uid}-{slug}.md" if slug is not None else f"{uid}.json")
 
@@ -265,22 +258,6 @@ def validate_references(record, index, check_local_file, register=LEGACY):
     for text in body_fields(record):
         links, plain = references(text)
         validate_links(record, index, links, plain, check_local_file, register)
-
-
-def validate_design_links(index):
-    """The Markdown links in each endpoint are the complete association."""
-    for uid, record in index.items():
-        if record["type"] not in ("design", "feature"):
-            continue
-        target_kind = "feature" if record["type"] == "design" else "design"
-        related = [target for target in record["links"] if kind_of(target) == target_kind]
-        if record["type"] == "design":
-            require(related, f"{uid}: a Design must link to at least one affected Feature")
-        for target in related:
-            require(
-                target in index and uid in index[target]["links"],
-                f"{uid} and {target}: missing reciprocal link; use docbokki link",
-            )
 
 
 def validate_links(record, index, links, plain, check_local_file, register):

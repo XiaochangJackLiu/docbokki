@@ -1,11 +1,10 @@
-# Draft package resource for 0.5.0. The 0.4 CLI does not load this file.
-# At implementation, edit only src/docbokki/ontology.yaml and generate this copy.
+# Runtime rules. Copy this file to docs/ontology/docbokki.yaml after editing.
 # This version describes the resource structure, independent of register and file versions.
 ontology_version: 1
 
 stages:
-  implemented: Checked or produced by docbokki 0.4.0 in the indicated register.
-  agreed: Specified for 0.5.0, unavailable in 0.4.0.
+  implemented: Available since 0.4.0 or earlier.
+  agreed: Introduced for 0.5.0, unavailable in 0.4.0.
   candidate: Possible extension without a reserved prefix or delivery commitment.
   contextual: Meaning supplied by an author or an external system.
 

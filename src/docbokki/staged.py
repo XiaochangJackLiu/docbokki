@@ -6,7 +6,8 @@ from pathlib import Path
 
 from .documents import DOCS, UID, decode, encoded, formal_name, kind_of, location, path_uid, require
 from .git import git
-from .project import KINDS, scaffold_contents, validate_scaffold
+from .graph import Graph
+from .project import KINDS, register_version, scaffold_contents, validate_scaffold
 
 
 def read_staged(root, tree, register, validate):
@@ -68,5 +69,6 @@ def read_staged(root, tree, register, validate):
 
     for record in index.values():
         validate(root, record, index, register, staged_file=local_file)
-    validate_scaffold(scaffold, index, register)
+    _, primary = validate_scaffold(scaffold, index, register)
+    Graph(index, register_version(scaffold, register), primary)
     return index

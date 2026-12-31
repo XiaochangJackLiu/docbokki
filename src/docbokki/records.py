@@ -30,13 +30,11 @@ from .documents import (
     path_uid,
     references,
     require,
-    validate_design_links,
     validate_references,
 )
 from .git import git, parent_revisions
+from .graph import Graph
 from .identity import (
-    DRAFT,
-    REVISIONED,
     allocate,
     blob_record,
     checked_parents,
@@ -48,6 +46,7 @@ from .identity import (
     validate_branch_links,
 )
 from .locking import locked
+from .ontology import DRAFT, REVIEW_FROM, REVIEWED_STATES, REVISIONED, STATES
 from .project import (
     ATTRIBUTES,
     CONFIG,
@@ -61,6 +60,7 @@ from .project import (
     planning_config,
     planning_selection,
     read_scaffold,
+    register_version,
     relocated_descendant,
     render_index,
     validate_scaffold,
@@ -69,26 +69,6 @@ from .project import (
 from .staged import read_staged
 from .transactions import apply_changes, journal_path, recover
 
-# The first state in each mapping is the initial state.
-STATES = {
-    "feature": {
-        "planned": ("active",),
-        "active": ("delivered",),
-        "delivered": ("accepted",),
-        "accepted": (),
-    },
-    "architecture": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "milestone": {"planned": ("active",), "active": ("completed",), "completed": ()},
-    "roadmap": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "design": {"draft": ("active",), "active": ("draft", "retired"), "retired": ()},
-    "decision": {
-        "proposed": ("accepted", "rejected"),
-        "accepted": ("superseded",),
-        "rejected": (),
-        "superseded": (),
-    },
-    "term": {"draft": ("active",), "active": ("retired",), "retired": ()},
-}
 PR = re.compile(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*")
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 FEATURE_FIELDS = {"pull_requests", "evidence"}
@@ -280,26 +260,6 @@ def validate(root, record, index, register, *, staged_file=None):
         require(
             "acceptance" in stages, "acceptance requires a verification command and its observed result"
         )
-
-
-REVIEW_FROM = {
-    "feature": "delivered",
-    "decision": "proposed",
-    "term": "draft",
-    "architecture": "draft",
-    "design": "draft",
-    "roadmap": "draft",
-    "milestone": "active",
-}
-REVIEWED_STATES = {
-    "feature": {"accepted"},
-    "decision": {"accepted", "superseded"},
-    "term": {"active", "retired"},
-    "architecture": {"active", "retired"},
-    "design": {"active", "retired"},
-    "roadmap": {"active", "retired"},
-    "milestone": {"completed"},
-}
 
 
 def validate_approval(root, record, register):
@@ -508,7 +468,7 @@ def change(root, args, record, ours, index, register):
         record["state"] = args.target
     elif args.action == "edit":
         require(
-            state == next(iter(STATES[kind])) or (kind in ("feature", "milestone") and state == "active"),
+            state == DRAFT[kind] or (kind in ("feature", "milestone") and state == "active"),
             f"content is closed in {state}",
         )
         require(args.title is not None or args.text is not None, "supply --title or --text")
@@ -548,7 +508,7 @@ def change(root, args, record, ours, index, register):
             entries.append(item)
 
 
-def renumber(root, uid, index, ours, incoming, register, primary):
+def renumber(root, uid, index, ours, incoming, register, primary, version):
     require(uid in collisions(ours, incoming), f"{uid} has no independent allocation on both branches")
     record = index[uid]
     kind = record["type"]
@@ -610,7 +570,7 @@ def renumber(root, uid, index, ours, incoming, register, primary):
     changes[location(replacement, register)] = (None, record_bytes(replacement))
     del index[uid]
     index[new] = replacement
-    validate_design_links(index)
+    Graph(index, version, primary)
     for ref in index.values():
         validate(root, ref, index, register)
     if (root / register / CONFIG).exists():
@@ -622,6 +582,7 @@ def renumber(root, uid, index, ours, incoming, register, primary):
 
 def publish(root, register, scaffold, index, changes, primary):
     config, listing = register / CONFIG, register / INDEX
+    Graph(index, register_version(scaffold, register), primary)
     if config in scaffold:
         proposed = {listing: render_index(index, register, primary)}
         if register == DOCS and scaffold[config].startswith(PLANNING):
@@ -664,7 +625,6 @@ def main():
         register = discover(root, tree=tree)
         parents = checked_parents(root)
         index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
-        validate_design_links(index)
         scaffold = {}
         if not staged:
             scaffold = read_scaffold(root, register)
@@ -672,6 +632,8 @@ def main():
                 planning, primary = planning_selection(scaffold, index, register)
             else:
                 planning, primary = validate_scaffold(scaffold, index, register)
+            format_version = register_version(scaffold, register)
+            graph = Graph(index, format_version, primary)
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
         if relocating:
             if len(parents) > 1:
@@ -703,13 +665,13 @@ def main():
                 compatible(root, ours, incoming)
                 print("OK: compatible ID allocations")
             else:
-                renumber(root, args.uid, index, ours, incoming, register, primary)
+                renumber(root, args.uid, index, ours, incoming, register, primary, format_version)
             return
         if args.action == "check":
             print(f"OK: {len(index)} records")
             return
         if args.action == "milestone":
-            milestone.display(root, index, args.uid, args.json)
+            milestone.display(root, graph, args.uid, args.json)
             return
         if args.action == "roadmap":
             if args.uid == "primary":
@@ -721,7 +683,7 @@ def main():
                 require(args.selection is None, "usage: docbokki roadmap [ID] [--json]")
                 if not planning and not args.json and args.uid is None:
                     print("Enable planning with docbokki init --planning in a version 2 docs/ register.")
-                roadmap.display(root, index, primary, args.uid, args.json)
+                roadmap.display(root, graph, primary, args.uid, args.json)
             return
         if args.action == "list":
             if args.markdown:
@@ -767,6 +729,7 @@ def main():
                 )
             else:
                 require(not args.feature, "--feature applies only to a Design or Milestone")
+            require(args.type in graph.enabled, "this type requires docbokki init --execution")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
             record = dict(
@@ -834,7 +797,6 @@ def main():
             path = location(updated_record, register)
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
-        validate_design_links(index)
         if creating and record["type"] in ("roadmap", "milestone"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():

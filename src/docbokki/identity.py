@@ -17,22 +17,12 @@ from .documents import (
     location,
     path_uid,
     require,
-    validate_design_links,
     validate_references,
 )
 from .git import git, parent_revisions
+from .graph import Graph
+from .ontology import MIN_VERSION, REVIEWED_STATES, REVISIONED, STATES
 from .project import verify_relocation, verify_relocation_merge
-
-REVISIONED = ("architecture", "design", "roadmap")
-DRAFT = {
-    "feature": "planned",
-    "decision": "proposed",
-    "term": "draft",
-    "architecture": "draft",
-    "design": "draft",
-    "roadmap": "draft",
-    "milestone": "planned",
-}
 
 
 def common_directory(root):
@@ -146,12 +136,9 @@ def preserve_approval(root, uid, entry, current, parents=()):
         )
         return
     # The only subsequent operation is a terminal lifecycle transition.
-    allowed = {"accepted": "superseded", "active": "retired"}
-    if old["type"] == "feature":
-        allowed = {}
+    allowed = set(STATES[old["type"]][old["state"]]) & REVIEWED_STATES[old["type"]]
     require(
-        current["state"] in (old["state"], allowed.get(old["state"]))
-        and {**current, "state": old["state"]} == old,
+        current["state"] in {old["state"], *allowed} and {**current, "state": old["state"]} == old,
         f"{uid}: cannot replace an approved version or its ID",
     )
 
@@ -304,7 +291,8 @@ def checked_parents(root):
 def validate_branch_links(root, view, tip=None):
     index = {uid: blob_record(root, entry.blob) for uid, entry in view.items()}
 
-    validate_design_links(index)
+    if all(r.get("schema") == 3 for r in index.values()):
+        Graph(index, max((MIN_VERSION[r["type"]] for r in index.values()), default=2))
 
     def local_file(relative):
         if tip is None:
