@@ -3,11 +3,18 @@ schema: 3
 uid: F-00017
 type: feature
 slug: execution-handoff
-state: active
+state: delivered
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/19
-evidence: []
+evidence:
+- stage: delivery
+  commit: ed18b7697fe5c00fce232660101db4ddfad6a8195b6c14147c019b62c110ae5a
+  path: src/docbokki/graph.py
+- stage: acceptance
+  commit: ed18b7697fe5c00fce232660101db4ddfad6a8195b6c14147c019b62c110ae5a
+  path: tests/handoff.py
+  command: uv run --locked python tests/ontology_rules.py && uv run --locked python tests/handoff.py
 ---
 
 # Resume work from a Plan and its Tasks
@@ -41,3 +48,13 @@ Keep private scratch work local. Leave issue assignment, scheduling, branch poli
 
 - [Plan order, Task dependencies and verified handoffs](../../design/DS-00003-plan-task-handoff.md "DS-00003")
 - [Run document validation from the bundled ontology](../../design/DS-00004-ontology-runtime.md "DS-00004")
+
+## Verification notes
+
+### Delivery 1
+
+The CLI loads the versioned package ontology and builds a typed graph from the selected Git tree. Register v4 enables Task handoffs, dependency checks, reproducible verification, independently reviewed Plans and read-only next-action queries. Existing projects opt in explicitly.
+
+### Acceptance 2
+
+Both suites passed on macOS with CPython 3.13.18. The isolated package followed edited transition and Step limits and rejected invalid resources. Two clean clones agreed on order, outside blockers and next actions for two Plans. Reordering required a new review and completing a Task left Feature acceptance unchanged.
