@@ -308,7 +308,10 @@ def validate_links(record, index, links, plain, check_local_file, register):
             not path.is_absolute() and ".." not in path.parts and check_local_file(path),
             f"broken local link {link.href}",
         )
-        require(not path_uid(str(path)), "formal link requires a target ID")
+        uid = path_uid(str(path))
+        require(
+            not uid or kind_of(uid) in (kinds(4) - kinds(3)) - enabled, "formal link requires a target ID"
+        )
 
 
 def convert(old, source=None):

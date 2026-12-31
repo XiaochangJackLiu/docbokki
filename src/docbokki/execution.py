@@ -271,5 +271,7 @@ def append_step(record, index, uid):
 def create_plan(record, index, args):
     require(not headings(record["text"]), "supply Plan rationale without Steps and use --task")
     record["text"] = record["text"].rstrip() + "\n\n## Steps"
-    for uid in args.task:
-        append_step(record, index, uid)
+    if args.task:
+        record["text"] += "\n\n" + "\n".join(
+            f"{i}. {bound(record, index, uid, 'task')}" for i, uid in enumerate(args.task, 1)
+        )

@@ -54,14 +54,29 @@ def issued_ids(root):
         "--reflog",
         "--full-history",
         "-m",
-        "--format=",
+        "--format=commit:%H",
         "--name-only",
         "--no-renames",
         "--",
         "records",
         "docs",
     )
-    return {uid for name in names.splitlines() if (uid := path_uid(name))}
+    result = set()
+    for name in names.splitlines():
+        if name.startswith("commit:"):
+            commit = name.removeprefix("commit:")
+        elif uid := path_uid(name):
+            # A phase plan could have a canonical-looking name long before opt-in.
+            if MIN_VERSION[kind_of(uid)] >= 4 and not execution_tree(root, commit):
+                continue
+            result.add(uid)
+    return result
+
+
+@cache
+def execution_tree(root, commit):
+    config = git(root, "ls-tree", commit, "--", "docs/docbokki.toml")
+    return bool(config) and config_version(root, config.split()[2]) == 4
 
 
 def allocate(root, kind, index, write_file):

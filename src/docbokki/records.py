@@ -236,7 +236,7 @@ def validate(root, record, index, register, *, staged_file=None):
 
     def local_file(relative):
         path = (root / relative).resolve()
-        return path.is_relative_to(root) and path.is_file() and not path_uid(str(path.relative_to(root)))
+        return path.is_relative_to(root) and path.is_file()
 
     if kind == "task":
         execution.validate_task(root, record)

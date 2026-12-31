@@ -32,6 +32,7 @@ def task_view(graph, uid):
         owner=summary(records[parts["feature"]]),
         evidence=record["evidence"],
         invalidated_attempts=record.get("invalidated_attempts", 0),
+        blocked=bool(unmet),
         blocked_by=unmet,
         blockers=reasons,
         available=record["state"] == "open" and not unmet,
@@ -44,13 +45,13 @@ def select(graph, plan_id, feature_id):
     records = graph.records
     result = {}
     active = True
-    if plan_id:
+    if plan_id is not None:
         require(plan_id in records and records[plan_id]["type"] == "plan", f"unknown Plan {plan_id}")
         plan = records[plan_id]
         ids = graph.targets("steps", plan_id)
         result.update(summary(plan), objective=graph.content[plan_id], steps=ids, approval=plan["approval"])
         active = plan["state"] == "active"
-    elif feature_id:
+    elif feature_id is not None:
         require(
             feature_id in records and records[feature_id]["type"] == "feature",
             f"unknown Feature {feature_id}",

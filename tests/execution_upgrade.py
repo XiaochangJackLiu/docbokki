@@ -28,14 +28,16 @@ def upgrade(tmp, planning):
     commit(repo, "Before the upgrade")
     before = snapshot(repo)
     cli(repo, "new", "task", "--title", "No", "--text", "No", error="init --execution")
-    collision = old.with_name("P-00001-work.md")
+    collision = old.with_name("P-99999-work.md")
     collision.write_bytes(b"Ordinary Markdown\n")
+    cli(repo, "edit", "F-00001", "--text", "See [phase plan](../../plans/P-99999-work.md).")
     commit(repo, "Historical name collision")
     cli(repo, "check")
     with_file = snapshot(repo)
     for opt in ([], ["--dry-run"]):
         cli(repo, "init", "--execution", *opt, error="reserved execution path")
         assert snapshot(repo) == with_file
+    cli(repo, "edit", "F-00001", "--text", "Fixture prose.")
     collision.unlink()
     cli(repo, "init", "--execution", error="reserved execution path")
     commit(repo, "Move conflicting file away")
@@ -69,6 +71,8 @@ def upgrade(tmp, planning):
     cli(repo, "init", "--planning")
     assert snapshot(repo) == after
     commit(repo, "Upgrade to execution")
+    assert new(repo, "plan", "First real Plan") == "P-00001"
+    commit(repo, "Record the Plan")
     cli(repo, "check", "--staged")
     attr = repo / "docs/.gitattributes"
     attr.write_bytes(before[Path("docs/.gitattributes")])
