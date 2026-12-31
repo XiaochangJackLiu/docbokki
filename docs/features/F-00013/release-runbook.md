@@ -25,6 +25,20 @@ Each run needs its own approvals. Keep the two existing Trusted Publishers bound
 
 ## Failures and recovery
 
+### When a new version takes time to appear
+
+After each upload, the installation job checks the version on TestPyPI or PyPI
+immediately. If the version endpoint returns HTTP 404, it waits 5, 10, 15, 30
+and 60 seconds between checks. The log shows each delay and attempt number.
+The sixth miss stops verification after two minutes of waiting plus request time.
+These checks never repeat an upload. A partial upload, file download error,
+digest mismatch or invalid provenance stops the job immediately.
+
+If the version is still missing, compare the upload log and the live index
+with the reviewed manifest before selecting a recovery option below. If the
+final job reports a missing approval, check the run's approval history. A
+successful installation alone does not authorize publication.
+
 ### When main still points to the version bump
 
 1. For a transient native CI failure, use **Re-run failed jobs**. The latest result for each platform must pass within the same run and commit. If the history is incomplete, use **Re-run all jobs**.

@@ -9,7 +9,8 @@ import tempfile
 import unittest
 from contextlib import chdir
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import call, patch
+from urllib.error import HTTPError
 
 import yaml
 
@@ -255,19 +256,73 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse(self.calls)
 
     def test_partial_or_conflicting_index(self):
+        def reject_immediately(error):
+            with patch.object(index.time, "sleep") as sleep:
+                with self.assertRaisesRegex(ValueError, error):
+                    self.draft()
+                with self.assertRaisesRegex(ValueError, error):
+                    index.verify_install(self.m, "testpypi")
+                sleep.assert_not_called()
+
         wheel, sdist = flow.filenames(self.version)
         files = self.files_on_index["testpypi"]
         files[wheel] = (flow.DIST / wheel).read_bytes()
-        with self.assertRaisesRegex(ValueError, "partial"):
-            self.draft()
+        reject_immediately("partial")
         files[sdist] = b"wrong"
-        with self.assertRaisesRegex(ValueError, "downloaded file differs"):
-            self.draft()
+        reject_immediately("downloaded file differs")
         files[sdist] = (flow.DIST / sdist).read_bytes()
         self.origin.side_effect = ValueError("wrong Trusted Publisher")
-        with self.assertRaisesRegex(ValueError, "wrong Trusted Publisher"):
-            self.draft()
+        reject_immediately("wrong Trusted Publisher")
         self.assertFalse(self.calls)
+
+    def test_post_upload_waits_only_until_visible(self):
+        files = {p.name: p.read_bytes() for p in flow.DIST.iterdir()}
+        for name in index.INDEXES:
+            for missing in (0, 2, 5):
+                with self.subTest(index=name, missing=missing), tempfile.TemporaryDirectory() as tmp:
+                    self.files_on_index[name] = files if not missing else {}
+                    waits = []
+
+                    def advance(seconds):
+                        waits.append(seconds)
+                        if len(waits) == missing:
+                            self.files_on_index[name] = files
+
+                    with patch.object(index.time, "sleep", side_effect=advance):
+                        index.wait_for_index(self.m, name, Path(tmp))
+                    self.assertEqual(waits, [5, 10, 15, 30, 60][:missing])
+                    self.assertEqual({p.name: p.read_bytes() for p in Path(tmp).iterdir()}, files)
+        self.assertFalse(self.calls)
+
+    def test_missing_version_stops_before_install(self):
+        with patch.object(index.time, "sleep") as sleep, patch.object(index.subprocess, "run") as run:
+            with self.assertRaisesRegex(ValueError, r"1\.2\.3 still missing on pypi after 6 attempts"):
+                index.verify_install(self.m, "pypi")
+            self.assertEqual(sleep.call_args_list, [call(s) for s in (5, 10, 15, 30, 60)])
+            self.assertEqual(index.fetch.call_count, 6)
+            run.assert_not_called()
+
+    def test_missing_file_is_not_a_missing_version(self):
+        self.files_on_index["pypi"] = {p.name: p.read_bytes() for p in flow.DIST.iterdir()}
+
+        def fail_download(url, **kwargs):
+            if url.startswith("https://files.pythonhosted.org/"):
+                raise HTTPError(url, 404, "missing", {}, None)
+            return self.public_files(url, **kwargs)
+
+        index.fetch.side_effect = fail_download
+        with patch.object(index.time, "sleep") as sleep:
+            with self.assertRaises(HTTPError):
+                index.verify_install(self.m, "pypi")
+            sleep.assert_not_called()
+
+    def test_upload_decisions_do_not_wait_for_missing_versions(self):
+        with patch.object(index.time, "sleep") as sleep:
+            self.draft()
+            self.approve("testpypi")
+            self.phase("upload-check", "testpypi")
+            self.assertTrue(Path("outputs").read_text().endswith("upload=true\n"))
+            sleep.assert_not_called()
 
     def test_conflicting_tag_or_draft(self):
         self.ref = {"object": {"type": "commit", "sha": self.source}}

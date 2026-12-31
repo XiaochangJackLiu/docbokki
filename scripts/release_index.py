@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -93,11 +94,28 @@ def indexed(manifest, index, download_to=None):
     return True
 
 
+def wait_for_index(manifest, index, root):
+    """Only wait for a missing version after upload. All validation errors propagate."""
+    delays = (0, 5, 10, 15, 30, 60)
+    version = manifest["version"]
+    for attempt, delay in enumerate(delays, start=1):
+        if delay:
+            print(
+                f"docbokki {version} not yet visible on {index}. "
+                f"Waiting {delay}s before attempt {attempt}/{len(delays)}.",
+                flush=True,
+            )
+            time.sleep(delay)
+        if indexed(manifest, index, root):
+            return
+    raise ValueError(f"docbokki {version} still missing on {index} after {len(delays)} attempts")
+
+
 def verify_install(manifest, index):
     version = manifest["version"]
     with tempfile.TemporaryDirectory() as temp:
         root = Path(temp)
-        require(indexed(manifest, index, root), f"missing version on {index}")
+        wait_for_index(manifest, index, root)
         (wheel,) = root.glob("*.whl")
         spec = str(wheel) if index == "testpypi" else f"docbokki=={version}"
         # Fresh state; never combine production and test indexes for dependency resolution.
