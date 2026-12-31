@@ -24,9 +24,9 @@ Use `link SOURCE TARGET` to append a validated link using the current target tit
 
 Use repository-relative paths for local supporting files and absolute HTTP(S) URLs for external material. The checker verifies local files. External destinations are checked syntactically. Raw HTML and arbitrary local fragments are outside the supported profile.
 
-## Roadmaps in the development CLI
+## Roadmaps
 
-Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use a development CLI with `init --planning` support on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
+Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use docbokki 0.4.0 on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
 
 Create a draft with `docbokki new roadmap --title Product --text "Plan the next release."`. This creates three empty sections. For a complete body use `--body-file FILE` with an introduction and the following headings in order. Omit the H1 and front matter.
 
@@ -52,7 +52,7 @@ Keep each section empty or use one flat bullet list. Keep related documents as b
 4. To revise an active plan, reopen it with `docbokki state R-00002 draft`. To close it permanently, use `retired` instead. If another plan is active and this is the primary, include `--replace-primary R-00001` in the same command. The last active plan needs no replacement.
 5. Commit a reopening before editing. Use `docbokki edit R-00002 --body-file FILE`, commit, review and activate the new revision. Select it explicitly if it should become primary again.
 
-## Milestones in the development CLI
+## Milestones
 
 Use a CLI that supports `milestone --help` on every checkout and in CI. Enable planning first. Create a Milestone with `docbokki new milestone --title Reporting --text "Export the selected rows." --feature F-00001 --feature F-00002`. The first Milestone adds a scoped LF rule. Commit `docs/.gitattributes`, the generated index and the new file together.
 
