@@ -11,6 +11,8 @@ approval: null
 
 The [product vision](../vision.md) asks a person and an agent to continue the same work from a checkout. The [runtime architecture](A-00002-runtime.md "A-00002") already provides Markdown records, stable IDs, Git evidence and exact-version review. Version 0.4 adds Roadmaps and Milestones. This draft describes the Plan and Task behavior agreed for 0.5.0. Guides remain a later candidate.
 
+See the [document ontology](A-00004-document-ontology.md "A-00004") for the full set of relationships, allowed counts and candidate types.
+
 ## Where facts live
 
 The Feature connects the reason for a change to its execution. A project can continue to use a Feature alone. Adding a Milestone does not require Tasks, and a Task can belong to a Feature outside a Milestone.

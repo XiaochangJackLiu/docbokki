@@ -19,7 +19,7 @@ Give a concept its own record when it needs a stable link, contains an independe
 
 ## Apply the rule
 
-Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are the agreed additions for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes for Plan, Task and Guide are provisional.
+Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are the agreed additions for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. Use `P` for Plan and `TK` for Task. The [document ontology](../architecture/A-00004-document-ontology.md "A-00004") keeps Guide and other candidates outside the reserved namespaces.
 
 | Record | What an author records | What warrants a separate identity |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Version 0.4 supports the original five types plus Roadmap and Milestone. Plan an
 | Milestone (`M`) | A delivery goal, its scope and an explicit completion decision | Scope can change independently of a release tag. Completion requires evidence that the goal was met. |
 | Plan (`P`) | An integration strategy and preferred Task order | Two teams can order the same work differently without changing its dependencies. |
 | Task (`TK`) | A bounded action, its owning Feature, prerequisites, handoff notes and verification | The action can be blocked, resumed, verified or canceled independently. |
-| Guide (`G`) | A procedure, prerequisites and a way to check the result | A shared procedure can need review or retirement independently of the Feature that introduced it. |
+| Guide | A procedure, prerequisites and a way to check the result | A shared procedure can need review or retirement independently of the Feature that introduced it. |
 
 A short checklist can stay in a Feature. A project vision can stay in an ordinary Markdown page. Introduce a Guide only when the procedure needs its own review history. Existing runbooks keep their paths until their authors choose to migrate them.
 

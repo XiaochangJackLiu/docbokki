@@ -9,7 +9,7 @@ approval: null
 
 # Plan order, Task dependencies and verified handoffs
 
-**Draft for the [0.5.0 handoff](../milestones/M-00003-0-5-execution.md "M-00003").** The [six execution decisions](../decisions/D-00002-records-and-views.md "D-00002") establish the behavior. The command names, paths, prefixes and storage format below remain proposals. The 0.4.0 CLI cannot create Plans or Tasks.
+**Draft for the [0.5.0 handoff](../milestones/M-00003-0-5-execution.md "M-00003").** The [six execution decisions](../decisions/D-00002-records-and-views.md "D-00002") establish the behavior. The technical choices below follow the [document ontology](../architecture/A-00004-document-ontology.md "A-00004"). The 0.4.0 CLI cannot create Plans or Tasks.
 
 A maintainer wants to finish the export tutorial first. It depends on a test that still fails. A new contributor needs to know which check failed, how to resume it and what else is available. A sorted list of Features cannot answer those questions.
 
@@ -29,7 +29,23 @@ In both cases the project keeps its existing paths, PR conventions and review pr
 
 Every Task has exactly one owning Feature. It can belong to zero or more Plans. A Plan can span Features. Reject duplicate Task links in its Steps list. Do not store a second Feature list, status column or progress percentage in the Plan. A Milestone continues to count accepted Features. A Roadmap continues to prioritize outcomes.
 
-Propose `docs/tasks/` and `docs/plans/` with independent five-digit sequences and immutable slugs. Use one bound Feature link under `## Feature`, a flat list of bound Task links under `## Prerequisites` and a human-readable `## Check` on a Task. An empty prerequisite list is valid. A Plan ends with `## Steps`, an ordered list with one bound Task per item. Links in prose provide context only. Preserve unrelated files such as `docs/plans/phase-2.md`.
+## File format for 0.5.0
+
+Allocate `P` for Plan and `TK` for Task. `T` remains Term. Each new type has its own five-digit sequence starting at `00001`. Use `docs/plans/P-00001-export.md` and `docs/tasks/TK-00001-headings.md`, with immutable slugs. Reuse the register’s allocation history, merge collision checks and draft repair rules. Do not overwrite independently allocated IDs or treat ordinary files such as `docs/plans/phase-2.md` as records.
+
+Keep `schema: 3` on each file. The register’s format version controls the enabled types. Both new types use `schema`, `uid`, `type`, `slug`, `state` and `approval` in YAML front matter. Start with `approval: null`. Only a Plan can acquire a review receipt. A Task also starts with `evidence: []`. Keep the title and human-authored content in Markdown.
+
+| Record | Markdown location | Interpretation |
+| --- | --- | --- |
+| Task | Opening prose | One concrete action |
+| Task | `## Feature` | Exactly one bound Feature link |
+| Task | `## Prerequisites` | Flat list of bound Task links, one per bullet. Empty is valid. |
+| Task | `## Check` | How to verify the action and the expected result |
+| Task | `## Handoff` | Reason and next step when paused, reason when canceled |
+| Plan | Opening prose | Objective and rationale for integration order |
+| Plan | Final `## Steps` | Ordered list of bound Task links, one per item. An empty Plan has no next action. |
+
+Use the existing relative path and ID link title convention. A prose citation adds neither a prerequisite nor a Step. Creation flags supply the structural links. One proposed safeguard is to reject duplicate structural input from flags and the body. The written Markdown is the single source for subsequent reads.
 
 ## Availability and handoff
 
@@ -87,27 +103,65 @@ These are illustrative observations. A real entry must also identify the tested 
 
 Pause the keyboard check while waiting for a reviewer. The accessibility Plan must show its handoff and recommend the filtered rows check instead. If the filtered rows check is already done, return no next action and explain that the keyboard check awaits resumption. Only explicit resumption moves it back to work in progress.
 
-## Proposed CLI contract
+## CLI contract for 0.5.0
 
-Read a Plan by ID with `docbokki plan P-00001` and an individual Task with `docbokki task TK-00001`. Both accept `--json`. Use one validated snapshot for text and JSON. Include revision, dirty flag, IDs, titles, states and paths. A Task view includes its owning Feature, blockers with reasons, next step and verification history.
+These examples describe the future interface. IDs assume an illustrative register where the referenced records already exist. The two creation examples illustrate syntax independently of the numbered handoff.
 
-For an active Plan, scan the authored order and select the first open Task whose prerequisites are done. List paused and in-progress work separately so a handoff remains visible. A missing next action must explain whether the Plan is empty, blocked, awaiting resumption, in progress or closed out. Report canceled work separately from success. A broken graph returns an error instead of a recommendation.
+```sh
+docbokki new task --title "Record the tutorial" --feature F-00002 --depends-on TK-00001 --body-file action.md
+docbokki new plan --title "Export" --task TK-00002 --task TK-00003 --task TK-00004 --body-file rationale.md
+```
 
-The first export snapshot would include these JSON fields.
+Repeat `--depends-on` for prerequisites and `--task` for ordered Steps. Omit them for a standalone action with no prerequisites or an empty Plan. Commit the Plan and review that revision. If the reviewed commit is still `HEAD`, activate it with `docbokki state P-00001 active --reviewed HEAD`.
+
+| Intent | Command | Effect |
+| --- | --- | --- |
+| Add a dependency | `docbokki depend TK-00003 TK-00002` | The first Task now requires the second. Append `--remove` to remove just that edge. |
+| Append a Step | `docbokki link P-00001 TK-00004` | Append to a draft Plan. Reject a duplicate. General references cannot establish prerequisites. |
+| Start or explicitly resume | `docbokki state TK-00001 in-progress` | Recheck prerequisites first. |
+| Pause | `docbokki state TK-00001 paused --reason "Missing header" --next "Inspect the empty-header branch"` | Preserve the attempt and expose the handoff. |
+| Cancel | `docbokki state TK-00001 canceled --reason "Export removed"` | Close the Task and explain why dependents remain blocked. |
+| Finish | `docbokki state TK-00001 done` | Validate the latest applicable attempt and prerequisites, then freeze the Task. |
+
+Record an observation after running the check against the tested commit. For a manual check replace `--command` with `--procedure`. Supply exactly one. Persist an ordered list of entries with `commit` resolved to the full ID, `path`, `method` (`command` or `manual`), the corresponding `command` or `procedure`, `expected`, `observed` and `verdict` (`failed` or `passed`).
+
+```sh
+docbokki evidence TK-00001 verification --commit HEAD --path tests/test_csv.py \
+  --command "pytest tests/test_csv.py -k headings" --expected "First row is name,total" \
+  --observed "First row is data" --verdict failed
+```
+
+### Read work from one snapshot
+
+Use `docbokki plan P-00001` for the authored order and `docbokki task TK-00001` for one action, its owning Feature, prerequisites, blockers, handoff and verification history. Both support `--json`. Include revision, dirty flag, IDs, titles, states and paths. Text and JSON must agree.
+
+| Query | Candidates in priority order |
+| --- | --- |
+| `docbokki next` | All Tasks by stable Task ID, including those outside Plans |
+| `docbokki next --feature F-00001` | Tasks owned by that Feature by stable Task ID |
+| `docbokki next --plan P-00001` | Steps in the selected active Plan in authored order |
+
+Allow `--json` on all three queries. Reject combined selectors. Resolve the entire prerequisite graph before filtering. Select the first open Task whose prerequisites are all done. Return its ID or `null`. Reading never claims work. `blocked` is a derived condition, never a stored state. List blockers by ID and reason, including canceled prerequisites. Keep `paused` and `in_progress` groups visible separately.
+
+Explain an empty selection, blocked work, a pending resumption, work underway or a finished selection. Distinguish cancellations from successful completion. A broken graph returns an error instead of a recommendation. A draft or retired Plan supplies no recommendation in Plan scope. Its Tasks can still appear in global and Feature queries.
+
+The initial export Plan view includes this subset of fields. The paused prerequisite lies outside the Plan.
 
 ```json
 {
   "id": "P-00001",
   "next_task_id": "TK-00003",
   "blocked": [
-    {"id": "TK-00002", "blocked_by": ["TK-00001"]}
+    {"id": "TK-00002", "blocked_by": ["TK-00001"], "reason": "Heading check paused"}
   ]
 }
 ```
 
 ## Compatibility and verification
 
-Require explicit opt-in and provide a dry run that writes nothing. Version 4 is the proposed format for the upgrade. Allow a version 2 project to enable execution without creating a Roadmap or Milestone. Preserve planning settings for version 3 projects. Keep legacy registers readable. Never auto-upgrade on a read. Warn that older clients cannot validate the new format. Check for path collisions before writing settings, scoped LF rules or the generated index.
+Preview with `docbokki init --execution --dry-run` without writing anything. Apply explicitly with `docbokki init --execution`. Upgrade register version 2 or 3 directly to `register_version = 4` without requiring planning records. Preserve the primary Roadmap, previous record bytes and approval receipts. Keep legacy `records/` registers readable. Never auto-upgrade on a read. Warn that older clients cannot validate v4.
+
+Preflight reserved paths and conflicts before updating settings, scoped LF rules and the generated index. Apply the change as a unit, restore the prior tree on failure and make a repeated invocation a no-op. Validate the staged tree independently of the worktree.
 
 Verify the example in independent clones. Compare human and JSON output at the same commit. Change only the worktree and check the dirty flag. Stage a cycle, repair it only in the worktree and confirm staged validation still fails. Exercise independent ID collisions, stale Plan approval, a missing evidence file, a failed check after a pass and a canceled prerequisite. Confirm existing Feature and Milestone receipts remain byte-identical.
 
@@ -115,11 +169,11 @@ Verify the example in independent clones. Compare human and JSON output at the s
 
 1. Prove the opt-in upgrade, allocation, staged validation and rollback on a conflicting path. Keep existing register versions in the test matrix.
 2. Implement Task creation, dependencies, handoff and verification. Demonstrate a cross-Feature blocker without a Plan.
-3. Add ordered Plans and both views. Reproduce the example in clean clones, then document the installed CLI and agent workflow before delivery review.
+3. Add ordered Plans and the Plan, Task and next-action views. Reproduce the example in clean clones, then document the installed CLI and agent workflow before delivery review.
 
-## Remaining format choices
+## Review cases before implementation
 
-Settle the record prefixes, file layout, register version and CLI spelling against the worked handoff before implementation. Keep the same behavior regardless of the chosen syntax.
+In the initial handoff, global selection yields `TK-00003`. Filtering to Documentation yields `TK-00004`. Moving the tutorial within a Plan cannot unblock it. After the heading check is done, global selection yields `TK-00002`. Verify that an edit to the check after a pass requires fresh evidence even if a contributor later restores the old text.
 
 ## Related Feature
 

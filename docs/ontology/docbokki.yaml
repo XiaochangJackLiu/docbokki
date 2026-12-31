@@ -1,0 +1,329 @@
+# Design vocabulary for humans and tools. Not a register or a runtime schema.
+# Keys are local to this vocabulary. A stage on a relation describes its semantics,
+# even where the underlying Markdown link is already checked.
+stages:
+  implemented: Checked or produced by docbokki 0.4.0 in the indicated register.
+  agreed: Specified for 0.5.0, unavailable in 0.4.0.
+  candidate: Possible extension without a reserved prefix or delivery commitment.
+  contextual: Meaning supplied by an author or an external system.
+
+# Transitions list legal destinations by source state. A receipt is required
+# in each listed reviewed state, including states that retain an earlier receipt.
+records:
+  feature:
+    stage: implemented
+    prefix: F
+    folder: features
+    purpose: Outcome and criteria for accepting it
+    transitions: {planned: [active], active: [delivered], delivered: [accepted], accepted: []}
+    reviewed: [accepted]
+  architecture:
+    stage: implemented
+    prefix: A
+    folder: architecture
+    purpose: Durable structure and boundaries
+    transitions: &reviewable {draft: [active], active: [draft, retired], retired: []}
+    reviewed: [active, retired]
+  design:
+    stage: implemented
+    prefix: DS
+    folder: design
+    purpose: Solution for one or more Features
+    transitions: *reviewable
+    reviewed: [active, retired]
+  decision:
+    stage: implemented
+    prefix: D
+    folder: decisions
+    purpose: Choice, alternatives and consequences
+    transitions: {proposed: [accepted, rejected], accepted: [superseded], rejected: [], superseded: []}
+    reviewed: [accepted, superseded]
+  term:
+    stage: implemented
+    prefix: T
+    folder: terms
+    purpose: Canonical definition in project context
+    transitions: {draft: [active], active: [retired], retired: []}
+    reviewed: [active, retired]
+  roadmap:
+    stage: implemented
+    prefix: R
+    folder: roadmaps
+    purpose: Prioritized outcomes
+    transitions: *reviewable
+    reviewed: [active, retired]
+  milestone:
+    stage: implemented
+    prefix: M
+    folder: milestones
+    purpose: Delivery goal, scope and completion judgment
+    transitions: {planned: [active], active: [completed], completed: []}
+    reviewed: [completed]
+  plan:
+    stage: agreed
+    prefix: P
+    folder: plans
+    purpose: Rationale and preferred sequence of work
+    transitions: *reviewable
+    reviewed: [active, retired]
+  task:
+    stage: agreed
+    prefix: TK
+    folder: tasks
+    purpose: One verifiable action and its handoff
+    transitions:
+      open: [in-progress, canceled]
+      in-progress: [paused, done, canceled]
+      paused: [in-progress, canceled]
+      done: []
+      canceled: []
+    reviewed: []
+  guide:
+    stage: candidate
+    purpose: Maintained procedure with its own audience and review history
+  scenario:
+    stage: candidate
+    purpose: Reusable preconditions, actions and observable expectations
+  verification:
+    stage: candidate
+    purpose: Qualification result for one specific build or revision
+  review:
+    stage: candidate
+    purpose: Assessment of a particular revision with findings and dispositions
+  experiment:
+    stage: candidate
+    purpose: Hypothesis, method, observations and interpretation
+
+# Minimum register_version for fresh docs/ registers. Each row adds to earlier rows.
+register_additions:
+  2: [feature, architecture, design, decision, term]
+  3: [roadmap, milestone]
+  4: [plan, task]
+
+# Embedded occurrences have no independent record ID.
+entities:
+  register: One project register and its settings
+  outcome: One ordered Roadmap item in Now, Next or Later
+  receipt: Embedded approval for a 0.4 record with a reviewed commit and blob
+  plan_receipt: Same approval structure for a Plan
+  evidence: Embedded Feature delivery or acceptance evidence
+  attempt: Embedded Task verification observation
+  file_revision: Repository file path at a specific commit
+  pull_request: External GitHub pull request URL
+  resource: Supporting file such as a vision, policy, API contract, diagram or runbook
+  build: Identifiable revision or artifact under qualification
+  finding: Observation within a proposed Review
+
+# Read "from -> to". targets counts distinct targets per source, sources the reverse.
+# record is the union of records above. Arrays of types denote unions.
+# Each source owns the assertion unless stated otherwise. Inverse names are lookups.
+relations:
+  references:
+    stage: implemented
+    from: record
+    to: record
+    targets: "0..*"
+    sources: "0..*"
+    inverse: referenced_by
+    rule: Bound link to a different enabled record at its canonical path. Terms use the definition anchor.
+  cites_file:
+    stage: implemented
+    from: record
+    to: resource
+    targets: "0..*"
+    sources: "0..*"
+    inverse: cited_by
+    rule: A local supporting link must resolve in the selected tree. Its content has no inferred status.
+  designs:
+    stage: implemented
+    from: design
+    to: feature
+    targets: "1..*"
+    sources: "0..*"
+    inverse: designed_by
+    owner: both
+    rule: All bound Design and Feature links between these types must be reciprocal.
+  primary:
+    stage: implemented
+    from: register
+    to: roadmap
+    targets: "0..1"
+    sources: "0..1"
+    inverse: primary_for
+    rule: Exactly one active default whenever any Roadmap is active. Otherwise none.
+  prioritizes:
+    stage: implemented
+    from: roadmap
+    to: outcome
+    targets: "0..*"
+    sources: "1"
+    inverse: appears_in
+    rule: Preserve section and order, including outcomes expressed only in prose.
+  schedules:
+    stage: implemented
+    from: outcome
+    to: milestone
+    targets: "0..1"
+    sources: "0..*"
+    inverse: scheduled_by
+    rule: Optional leading link. A Milestone can occur only once across a given Roadmap.
+  includes:
+    stage: implemented
+    from: milestone
+    to: feature
+    targets: "0..*"
+    sources: "0..*"
+    inverse: in_scope_of
+    rule: Unique Scope entries. Completion requires nonempty accepted scope and explicit review.
+  has_receipt:
+    stage: implemented
+    from: [feature, architecture, design, decision, term, roadmap, milestone]
+    to: receipt
+    targets: "0..1"
+    sources: "1"
+    inverse: approves
+    rule: Present exactly in reviewed states. Binds only the reviewed record version.
+  tracks:
+    stage: implemented
+    from: feature
+    to: pull_request
+    targets: "0..*"
+    sources: "0..*"
+    inverse: associated_feature
+    rule: Unique URLs per Feature. A merge cannot supply acceptance.
+  supplies:
+    stage: implemented
+    from: feature
+    to: evidence
+    targets: "0..*"
+    sources: "1"
+    inverse: supports
+    rule: Delivery evidence by delivered. Acceptance also requires acceptance evidence with command and note.
+  cites_revision:
+    stage: implemented
+    from: evidence
+    to: file_revision
+    targets: "1"
+    sources: "0..*"
+    inverse: cited_in_evidence
+    rule: File must exist at the recorded commit.
+  has_plan_receipt:
+    stage: agreed
+    from: plan
+    to: plan_receipt
+    targets: "0..1"
+    sources: "1"
+    inverse: approves_plan
+    rule: Review the committed Plan on activation. A new order requires new review.
+  orders:
+    stage: agreed
+    from: plan
+    to: task
+    targets: "0..*"
+    sources: "0..*"
+    inverse: step_in
+    rule: Preserve Steps order. Unique within a Plan. Never infer a prerequisite.
+  contributes_to:
+    stage: agreed
+    from: task
+    to: feature
+    targets: "1"
+    sources: "0..*"
+    inverse: has_task
+    rule: One owning Feature even when the Task is outside every Plan.
+  depends_on:
+    stage: agreed
+    from: task
+    to: task
+    targets: "0..*"
+    sources: "0..*"
+    inverse: prerequisite_for
+    rule: Unique direct edges. Reject cycles across the entire register. Only done satisfies a prerequisite.
+  records_attempt:
+    stage: agreed
+    from: task
+    to: attempt
+    targets: "0..*"
+    sources: "1"
+    inverse: attempted_for
+    rule: Retain ordered history. Completion requires the latest applicable attempt to pass.
+  tests_revision:
+    stage: agreed
+    from: attempt
+    to: file_revision
+    targets: "1"
+    sources: "0..*"
+    inverse: tested_by
+    rule: Bind the check to a file at a reachable commit.
+  constrains:
+    stage: contextual
+    from: [architecture, decision]
+    to: [design, feature]
+    targets: "0..*"
+    sources: "0..*"
+    inverse: constrained_by
+    rule: A reader interprets the cited boundary or rationale.
+  documents:
+    stage: candidate
+    from: guide
+    to: feature
+    targets: "0..*"
+    sources: "0..*"
+    inverse: documented_by
+    rule: Explain how to use or operate a capability.
+  specifies:
+    stage: candidate
+    from: scenario
+    to: feature
+    targets: "1..*"
+    sources: "0..*"
+    inverse: illustrated_by
+    rule: State the expected behavior independent of a test run.
+  checks:
+    stage: candidate
+    from: verification
+    to: [scenario, feature]
+    targets: "1..*"
+    sources: "0..*"
+    inverse: checked_by
+    rule: Record observed results without changing Feature acceptance.
+  qualifies:
+    stage: candidate
+    from: verification
+    to: build
+    targets: "1"
+    sources: "0..*"
+    inverse: qualification
+    rule: Results apply only to this candidate.
+  assesses:
+    stage: candidate
+    from: review
+    to: record
+    targets: "1..*"
+    sources: "0..*"
+    inverse: assessed_by
+    rule: Identify reviewed revisions. Findings do not confer approval.
+  raises:
+    stage: candidate
+    from: review
+    to: finding
+    targets: "0..*"
+    sources: "1"
+    inverse: raised_in
+    rule: Retain the disposition with the finding.
+  motivates:
+    stage: candidate
+    from: finding
+    to: task
+    targets: "0..*"
+    sources: "0..*"
+    inverse: motivated_by
+    rule: Follow-up work still needs its own owning Feature.
+  informs:
+    stage: candidate
+    from: experiment
+    to: [decision, design]
+    targets: "0..*"
+    sources: "0..*"
+    inverse: informed_by
+    rule: Findings support a choice without making it.
