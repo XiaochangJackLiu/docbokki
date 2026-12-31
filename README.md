@@ -27,7 +27,7 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. The development version adds [Plans and Tasks](#hand-off-unfinished-work) for a total of [nine document types](#nine-document-types).
+**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for a total of [nine document types](#nine-document-types).
 
 ## Quickstart
 
@@ -40,11 +40,11 @@ Start in **your own Git repository** with full history. You’ll need [Git](http
 ### 1. Install the CLI
 
 ```sh
-uv tool install --python 3.13 'docbokki==0.4.0'
+uv tool install --python 3.13 'docbokki==0.5.0'
 docbokki --version
 ```
 
-Expect `docbokki 0.4.0`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
+Expect `docbokki 0.5.0`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
 
 ### 2. Initialize your project
 
@@ -99,7 +99,7 @@ Select **docbokki**, choose your agent, then choose **Project**. Use Space to to
 <summary>Install the matching version for Codex without prompts</summary>
 
 ```sh
-gh skill install XiaochangJackLiu/docbokki docbokki@v0.4.0 --allow-hidden-dirs --agent codex
+gh skill install XiaochangJackLiu/docbokki docbokki@v0.5.0 --allow-hidden-dirs --agent codex
 ```
 
 Check that the version in `.agents/skills/docbokki/SKILL.md` matches `docbokki --version` and that the agent can run `docbokki`.
@@ -154,7 +154,7 @@ See the [record guide](.agents/skills/docbokki/references/records.md) for link s
 
 Use a Roadmap to order priorities and a Milestone to track the Features needed to meet one goal. You can use either one independently.
 
-**Before enabling planning**, update the CLI on every checkout and in CI to 0.4.0. Planning upgrades a version 2 `docs/` register to version 3. Version 0.3.3 cannot read that format. Legacy `records/` registers cannot upgrade directly.
+**Before enabling planning**, confirm every checkout and CI job uses docbokki 0.4.0 or later. Planning upgrades a version 2 `docs/` register to version 3. Version 0.3.3 cannot read that format. Legacy `records/` registers cannot upgrade directly.
 
 From your project root, preview the changes, then apply them and commit the updated settings and attributes together.
 
@@ -242,7 +242,9 @@ The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones) 
 
 ## Hand off unfinished work
 
-**Unreleased 0.5.0 workflow.** The published 0.4.0 CLI supports seven types. To try all nine, install this checkout in a separate environment with `uv tool install --python 3.13 /path/to/docbokki`. Verify that `docbokki init --help` lists `--execution`. Update every contributor and CI installation before changing a shared project. Older clients cannot validate register v4.
+Use a Task to leave a verifiable next step for another contributor or agent. Add a Plan when the order matters across Tasks.
+
+**Upgrade every CLI and CI job to 0.5.0 before enabling execution.** Install the [CLI](#install-the-cli) and, if you use an agent, the [matching skill](#work-with-a-coding-agent). Older clients cannot validate register v4. Installing 0.5.0 keeps existing registers unchanged.
 
 In the CSV project from the quickstart, preview the upgrade and then enable execution. Both v2 and v3 can upgrade directly. No Roadmap or Milestone is required.
 
@@ -273,11 +275,24 @@ docbokki task TK-00001 --json
 
 Commit the generated records, settings, attributes and index together. In another clone, `docbokki next` lists the paused Task separately. Resume it explicitly with `docbokki state TK-00001 in-progress`. Run the check yourself before recording [verification evidence](.agents/skills/docbokki/references/records.md#plans-and-tasks).
 
-For a second Task that requires the headings, use `docbokki depend TK-00002 TK-00001`. A Plan can prioritize either Task first. Only a completed prerequisite unblocks the second Task.
+To make a tutorial depend on the headings check, save this second body as `tutorial.md`.
+
+```md
+Record the CSV export tutorial.
+
+## Check
+
+Play the recording. The first row should show the column headings.
+```
+
+Create the Task, declare its prerequisite, then add both Tasks to a Plan. Substitute the IDs printed by the CLI. The tutorial stays blocked until the headings check is done, wherever the tutorial appears in the Plan.
 
 ```sh
+docbokki new task --title "Record tutorial" --feature F-00001 --body-file tutorial.md
+docbokki depend TK-00002 TK-00001
 docbokki new plan --title "CSV handoff" --text "Verify the export before recording the tutorial." --task TK-00001 --task TK-00002
 docbokki plan P-00001
+docbokki check
 ```
 
 A draft shows a preview. Commit and review the Plan before activating it with `docbokki state P-00001 active --reviewed HEAD` if `HEAD` is the reviewed commit. Then compare `docbokki next --plan P-00001` with `docbokki next --feature F-00001`. The first follows the Plan’s order. The second uses Task ID order. Neither command claims work.
@@ -300,7 +315,7 @@ uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 sh tests/run.sh
 uv build
-uvx --from ./dist/docbokki-0.4.0-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.5.0-py3-none-any.whl docbokki --version
 ```
 
 The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.

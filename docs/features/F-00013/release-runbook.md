@@ -1,6 +1,58 @@
 # Release a reviewed version
 
-The [release automation Feature](F-00013-release-automation.md "F-00013") applies to stable releases after 0.3.3. Prepare the package version, lockfile, Skill version, installation examples and an English `## <version>` section in the root changelog in a reviewed PR.
+The [release automation Feature](F-00013-release-automation.md "F-00013") applies to stable releases after 0.3.3.
+
+## Prepare a version bump
+
+Start a [draft release PR](../../../CONTRIBUTING.md#start-a-branch-before-editing) from current main.
+Choose an unused, higher stable version. Compare the last published tag with main
+and list user-visible changes, compatibility limits and any required migration.
+Use the same target throughout the PR. The examples below use `0.5.0`.
+
+### Review the documentation first
+
+| File | What to update and check |
+| --- | --- |
+| [README.md](../../../README.md) | Update the CLI pin, expected version, skill tag and local wheel filename. Check document counts, defaults, prerequisites and upgrade steps. Run changed examples in order in a disposable Git project. Create every input and ID before using it. |
+| [packaging/README.md](../../../packaging/README.md) | Check the short PyPI walkthrough against the same CLI. Pin CLI and skill installs. Point walkthrough links at the new tag and check each heading in the checkout. |
+| [CHANGELOG.md](../../../CHANGELOG.md) | Move the changes being shipped from Unreleased into one nonempty English `## X.Y.Z` section. Describe the outcome, how to try it and any migration or opt-in. Keep older entries intact. The publisher turns relative Markdown links into tagged URLs. |
+| [Agent skill](../../../.agents/skills/docbokki/SKILL.md) and [record reference](../../../.agents/skills/docbokki/references/records.md) | Update quoted `metadata.version`, compatibility, CLI pin and skill tag. Check supported commands, examples, formats and review rules against the CLI. Preserve historical versions that explain compatibility. |
+
+Before changing `pyproject.toml`, run these commands from the repository root.
+Read the rendered release notes and inspect every version reference. A matching
+pin alone cannot confirm that a walkthrough works. Use the checkout's CLI for
+examples until the new package and tag are public.
+
+```sh
+uv run --locked python scripts/check_release_docs.py 0.5.0
+git grep -nE '[0-9]+\.[0-9]+\.[0-9]+' -- README.md packaging/README.md .agents/skills/docbokki
+```
+
+### Verify the version PR
+
+Resolve documentation issues first. Set `[project].version` in `pyproject.toml`,
+run `uv lock` and review `git diff -- uv.lock` for unexpected dependency changes.
+Commit the documentation and version updates on the release branch. From the
+clean branch, check the exact transition against the current target.
+
+```sh
+git fetch origin main
+uv lock --check
+uv run --locked python scripts/check_release_docs.py 0.5.0 --base origin/main
+uv run --locked docbokki --version
+uv run --locked docbokki check
+uv run --locked docbokki check-merge origin/main
+uv run --locked python tests/markdown.py
+uv run --locked python tests/version_gate.py -v
+uv run --locked python tests/release_flow.py -v
+uv run --locked python tests/native_ci.py darwin
+```
+
+Use `linux`, `darwin` or `win32` for the host running the last command. It builds
+and checks both distributions and exercises isolated installs. Confirm the CLI
+prints the target version. Record the reviewed commit, documentation checks,
+notes preview and test results in the PR. Fix any mismatch and repeat the
+checks on the updated commit. Wait for all three native jobs before merging.
 
 ## Version-changing merges
 
