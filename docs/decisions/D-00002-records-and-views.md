@@ -19,7 +19,7 @@ Give a concept its own record when it needs a stable link, contains an independe
 
 ## Apply the rule
 
-Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are candidates for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes for Plan, Task and Guide are provisional.
+Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are the agreed additions for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes for Plan, Task and Guide are provisional.
 
 | Record | What an author records | What warrants a separate identity |
 | --- | --- | --- |
@@ -33,11 +33,20 @@ A short checklist can stay in a Feature. A project vision can stay in an ordinar
 
 Derive milestone counts, task availability, backlinks, search results and diagrams. A rendered roadmap combines authored priorities with those derived results. Regenerating it must leave the authored priorities intact. Keep release publication in the existing [release workflow](../features/F-00013/F-00013-release-automation.md "F-00013"). A milestone can span releases.
 
-## Why propose a Plan?
+## Why give a Plan its own record?
 
 A Task dependency tells us that a test must pass before a tutorial can be recorded. It cannot tell us whether to check keyboard navigation or filtering first when both are available. A Roadmap prioritizes outcomes, and a Milestone defines scope. Putting Task order in either would tie execution to release planning.
 
-Use a Plan when contributors need to share and review an order independently. For one action, a Task alone suffices. For a private sequence, keep a checklist. The [handoff design](../design/DS-00003-plan-task-handoff.md "DS-00003") tests this choice against two teams sharing work. If a plain checklist and a generated list of available Tasks answer the same questions, defer a separate Plan record.
+Use a Plan when contributors need to share and review an order independently. For one action, a Task alone suffices. For a private sequence, keep a checklist. The [handoff design](../design/DS-00003-plan-task-handoff.md "DS-00003") tests this choice against two teams sharing work. A generated list can show available work, but only the team can explain and approve the order it prefers.
+
+## Agreed execution rules for 0.5.0
+
+1. **Review Plans independently.** A Plan has its own ID. Activation requires review of the exact committed rationale and ordered Task links. Reordering requires a fresh review. Task progress leaves the Plan receipt intact.
+2. **Allow standalone Tasks.** Each Task belongs to exactly one Feature. It can exist without a Plan or Milestone.
+3. **Share Tasks across Plans.** A Plan can list a Task once. Other Plans may place that same Task elsewhere. Its state, prerequisites and verification history live on the Task.
+4. **Keep paused work visible.** Show the reason and next step. Recommend only open Tasks with satisfied prerequisites. Resuming a paused Task requires an explicit action.
+5. **Accept reproducible manual checks.** A passing command or documented manual procedure can finish a Task. Both need a committed file, the tested revision, expected and observed results and a verdict. Feature acceptance retains its own evidence requirements.
+6. **Require an explicit upgrade.** Reading an existing register leaves it unchanged. Preview the migration before opting in and preserve earlier records and approval receipts.
 
 ## Agreed planning rules
 
@@ -51,7 +60,7 @@ Use a Plan when contributors need to share and review an order independently. Fo
 - **Import every issue and status into Git.** This makes offline reporting convenient but creates two places to update the same state. Link to an external issue when that system owns execution.
 - **Generate the entire roadmap from versions and labels.** This exposes shipped scope but loses prioritization, deferred work and the reasons for a change in direction.
 
-Each new type adds parser, migration, validation and review costs. Review the Plan and Task proposals against an actual handoff before committing to their formats.
+Each new type adds parser, migration, validation and review costs. Check the proposed file formats against an actual handoff before implementation.
 
 ## Review before implementation
 

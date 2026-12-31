@@ -18,16 +18,16 @@ This is the next outcome in the [Product roadmap](../../roadmaps/R-00001-product
 
 ## What to deliver
 
-A Task describes one verifiable action for one Feature. A Plan gives a team an optional order for tackling Tasks across Features, with the reasons for that order. The same Task can appear in two Plans. Keep its progress, prerequisites and verification in one place.
+A Task describes one verifiable action for one Feature. An optional Plan records the preferred order for tackling Tasks across Features and explains the reasons for that order. The same Task can appear in two Plans. Keep its progress, prerequisites and verification in one place.
 
 ## Acceptance criteria
 
 1. Start with a single Task outside any Plan or Milestone. Give it one owning Feature, a concrete action and a check with an expected result. Leave the Feature file and any existing approval untouched.
-2. Use two Plans with different priorities and a shared Task. Show the first available action in each. Reordering one Plan must leave prerequisites, the other Plan, Feature acceptance and Milestone counts unchanged.
+2. Activate two independently reviewed Plans with different priorities and a shared Task. Reject a duplicate Task in one Plan and an approval for an outdated order. Show the first available action in each. Reordering one Plan must leave prerequisites, the other Plan, Feature acceptance and Milestone counts unchanged.
 3. Resolve prerequisites across Features, including Tasks outside the selected Plan. Explain blockers by ID and reason. Reject missing, duplicate, mistyped, self and cyclic dependencies. Canceling a prerequisite must never unblock its dependents.
-4. Commit a failed check and a handoff with the next step. From a clean clone, reproduce the failure, resume the Task and record a passing check against a committed file. A failed or incomplete result cannot finish the Task.
+4. Pause a Task after a failed check. In a clean clone, show its handoff separately and skip it in recommendations even when its prerequisites are done. Use the handoff to reproduce the failure, resume the Task explicitly and record a passing result against the fix. Verify that both a command and a reproducible manual procedure can count as evidence. Require the file and revision tested, expected and observed results and a passing verdict. Reject incomplete evidence and a failed latest check.
 5. Show a person and an agent the same order, blockers, next actions, verification and source paths. Include the revision and local change indicator. Distinguish an empty Plan, blocked work and finished work. Never claim exclusive ownership across clones.
-6. Reject invalid staged records even when the worktree has been repaired. Check independent clone collisions and validate older registers without rewriting existing records. Demonstrate that finishing all Tasks cannot accept a Feature, complete a Milestone or authorize a release.
+6. Reject invalid staged records even when the worktree has been repaired. Check independent clone collisions. Show that reads and migration previews leave older registers unchanged. Require explicit opt-in and preserve existing records and approvals on upgrade. Demonstrate that finishing all Tasks cannot accept a Feature, complete a Milestone or authorize a release.
 
 ## Scope limits
 
