@@ -19,18 +19,25 @@ Give a concept its own record when it needs a stable link, contains an independe
 
 ## Apply the rule
 
-Keep the five existing types. Introduce these four candidates in stages. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes below are provisional.
+Version 0.4 supports the original five types plus Roadmap and Milestone. Plan and Task are candidates for 0.5.0. Guide remains a later candidate. The proposed [architecture](../architecture/A-00003-knowledge-and-execution.md "A-00003") defines which record owns each relationship. The prefixes for Plan, Task and Guide are provisional.
 
-| Candidate | What an author records | What warrants a separate identity |
+| Record | What an author records | What warrants a separate identity |
 | --- | --- | --- |
 | Roadmap (`R`) | Outcomes, their priority and the reasons for ordering milestones | A team can revise direction or retire a plan while preserving its history. |
 | Milestone (`M`) | A delivery goal, its scope and an explicit completion decision | Scope can change independently of a release tag. Completion requires evidence that the goal was met. |
+| Plan (`P`) | An integration strategy and preferred Task order | Two teams can order the same work differently without changing its dependencies. |
 | Task (`TK`) | A bounded action, its owning Feature, prerequisites, handoff notes and verification | The action can be blocked, resumed, verified or canceled independently. |
 | Guide (`G`) | A procedure, prerequisites and a way to check the result | A shared procedure can need review or retirement independently of the Feature that introduced it. |
 
 A short checklist can stay in a Feature. A project vision can stay in an ordinary Markdown page. Introduce a Guide only when the procedure needs its own review history. Existing runbooks keep their paths until their authors choose to migrate them.
 
 Derive milestone counts, task availability, backlinks, search results and diagrams. A rendered roadmap combines authored priorities with those derived results. Regenerating it must leave the authored priorities intact. Keep release publication in the existing [release workflow](../features/F-00013/F-00013-release-automation.md "F-00013"). A milestone can span releases.
+
+## Why propose a Plan?
+
+A Task dependency tells us that a test must pass before a tutorial can be recorded. It cannot tell us whether to check keyboard navigation or filtering first when both are available. A Roadmap prioritizes outcomes, and a Milestone defines scope. Putting Task order in either would tie execution to release planning.
+
+Use a Plan when contributors need to share and review an order independently. For one action, a Task alone suffices. For a private sequence, keep a checklist. The [handoff design](../design/DS-00003-plan-task-handoff.md "DS-00003") tests this choice against two teams sharing work. If a plain checklist and a generated list of available Tasks answer the same questions, defer a separate Plan record.
 
 ## Agreed planning rules
 
@@ -44,7 +51,7 @@ Derive milestone counts, task availability, backlinks, search results and diagra
 - **Import every issue and status into Git.** This makes offline reporting convenient but creates two places to update the same state. Link to an external issue when that system owns execution.
 - **Generate the entire roadmap from versions and labels.** This exposes shipped scope but loses prioritization, deferred work and the reasons for a change in direction.
 
-Each new type adds parser, migration, validation and review costs. Start with Roadmap and Milestone. Keep the other candidates provisional until a real handoff demonstrates the need.
+Each new type adds parser, migration, validation and review costs. Review the Plan and Task proposals against an actual handoff before committing to their formats.
 
 ## Review before implementation
 

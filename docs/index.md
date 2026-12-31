@@ -10,6 +10,7 @@
 ## Milestones
 
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — active
+- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — planned
 
 ## Architecture
 
@@ -39,6 +40,7 @@
 
 - [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — active
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
+- [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
 
 ## Decisions
 

@@ -5,7 +5,8 @@ type: feature
 slug: execution-handoff
 state: planned
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/19
 evidence: []
 ---
 
@@ -31,3 +32,5 @@ A Task describes one verifiable action for one Feature. A Plan gives a team an o
 ## Scope limits
 
 Keep private scratch work local. Leave issue assignment, scheduling, branch policy and deployment approvals with their current owners. Defer general document search, standalone review and experiment records, and automated execution of verification commands.
+
+- [Plan order, Task dependencies and verified handoffs](../../design/DS-00003-plan-task-handoff.md "DS-00003")
