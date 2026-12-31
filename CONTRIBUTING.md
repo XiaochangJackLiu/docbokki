@@ -2,7 +2,7 @@
 
 **Draft for maintainer review.** This workflow applies to contributions to docbokki itself. Projects using the CLI or installing the skill choose their own branch, commit and review conventions.
 
-Use the checkout’s CLI for this repository. The published 0.3.3 CLI cannot validate its version 3 register. Run commands below with `uv run --locked`, for example `uv run --locked docbokki check`. Read the [Product roadmap](docs/roadmaps/R-00001-product.md) before choosing work.
+Use the checkout’s CLI for this repository. Run commands below with `uv run --locked`, for example `uv run --locked docbokki check`. Read the [Product roadmap](docs/roadmaps/R-00001-product.md) before choosing work.
 
 ## Start a branch before editing
 

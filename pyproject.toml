@@ -1,6 +1,6 @@
 [project]
 name = "docbokki"
-version = "0.3.3"
+version = "0.4.0"
 license = "MIT"
 license-files = ["LICENSE"]
 description = "Maintain linked project records and exact-version approvals in Git"

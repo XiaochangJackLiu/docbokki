@@ -27,7 +27,7 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. The published CLI supports [five document types](#five-document-types-in-033). Roadmaps and Milestones bring the total to seven in the [development preview](#development-preview).
+**Starting a new project?** Start with a single Feature. Docbokki supports [seven document types](#seven-document-types). Five are available by default. [Enable planning](#plan-a-release) to add Roadmaps and Milestones.
 
 ## Quickstart
 
@@ -40,11 +40,11 @@ Start in **your own Git repository** with full history. You’ll need [Git](http
 ### 1. Install the CLI
 
 ```sh
-uv tool install --python 3.13 'docbokki==0.3.3'
+uv tool install --python 3.13 'docbokki==0.4.0'
 docbokki --version
 ```
 
-Expect `docbokki 0.3.3`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
+Expect `docbokki 0.4.0`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
 
 ### 2. Initialize your project
 
@@ -99,7 +99,7 @@ Select **docbokki**, choose your agent, then choose **Project**. Use Space to to
 <summary>Install the matching version for Codex without prompts</summary>
 
 ```sh
-gh skill install XiaochangJackLiu/docbokki docbokki@v0.3.3 --allow-hidden-dirs --agent codex
+gh skill install XiaochangJackLiu/docbokki docbokki@v0.4.0 --allow-hidden-dirs --agent codex
 ```
 
 Check that the version in `.agents/skills/docbokki/SKILL.md` matches `docbokki --version` and that the agent can run `docbokki`.
@@ -120,7 +120,7 @@ After the quickstart, try this prompt.
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
-### Five document types in 0.3.3
+### Seven document types
 
 Choose the document that answers the question your team needs to settle.
 
@@ -131,6 +131,8 @@ Choose the document that answers the question your team needs to settle.
 | Design (`DS`) | How will we implement a feature? | Write one row at a time to limit memory use. |
 | Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
 | Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
+| Roadmap (`R`, optional) | What comes first? | Ship CSV now and add scheduled reports later. |
+| Milestone (`M`, optional) | Which features must we accept to meet the goal? | Accept CSV export and saved filters for the reporting release. |
 
 See the [record guide](.agents/skills/docbokki/references/records.md) for link syntax, review and approval of a specific revision.
 
@@ -144,13 +146,23 @@ See the [record guide](.agents/skills/docbokki/references/records.md) for link s
 
 </details>
 
-## Development preview
+## Plan a release
 
-The examples below use the CLI from a full clone of **docbokki itself**. The published 0.3.3 CLI cannot read this repository’s version 3 register.
+Use a Roadmap to order priorities and a Milestone to track the Features needed to meet one goal. You can use either one independently.
+
+**Before enabling planning**, update the CLI on every checkout and in CI to 0.4.0. Planning upgrades a version 2 `docs/` register to version 3. Version 0.3.3 cannot read that format. Legacy `records/` registers cannot upgrade directly.
+
+From your project root, preview the changes, then apply them and commit the updated settings and attributes together.
+
+```sh
+docbokki init --planning --dry-run
+docbokki init --planning
+docbokki check
+```
 
 ### Inspect docbokki’s 0.4 plan
 
-Read the [Product roadmap](docs/roadmaps/R-00001-product.md) for priorities and the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) for the Features in scope. Run these commands from the root of the clone.
+Read the [Product roadmap](docs/roadmaps/R-00001-product.md) for priorities and the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) for the Features in scope. Run these commands from a full clone of docbokki itself.
 
 ```sh
 uv run --locked docbokki roadmap
@@ -166,13 +178,11 @@ Browse the [document index](docs/index.md) for the [runtime architecture](docs/a
 <details>
 <summary>Try Roadmaps and Milestones in a disposable project</summary>
 
-### Try Roadmaps in a development checkout
+### Create a Roadmap
 
-From the root of the docbokki checkout, run the following in a POSIX shell. This creates a temporary repository for both examples.
+With the CLI installed, use a POSIX shell to create a temporary Git repository for both examples.
 
 ```sh
-uv sync --locked
-export PATH="$PWD/.venv/bin:$PATH"
 cd "$(mktemp -d)"
 git init
 docbokki init
@@ -202,11 +212,11 @@ docbokki check --staged
 git commit -m "Activate the product roadmap"
 ```
 
-Read the [Roadmap guide](.agents/skills/docbokki/references/records.md#roadmaps-in-the-development-cli) to switch plans or revise priorities. Ordinary `init` keeps the five-type register format.
+Read the [Roadmap guide](.agents/skills/docbokki/references/records.md#roadmaps) to switch plans or revise priorities. Ordinary `init` keeps the five-type register format.
 
 ### Track a Milestone
 
-Continue in the development checkout’s disposable repository. Give the Milestone a goal and link the Features it covers. Substitute the IDs printed by the CLI if yours differ.
+Continue in the same temporary repository. Give the Milestone a goal and link the Features it covers. Substitute the IDs printed by the CLI if yours differ.
 
 ```sh
 docbokki new feature --title "Export reports" --text "Download a CSV with column headings."
@@ -222,7 +232,7 @@ git commit -m "Define the reporting milestone"
 
 The initial count is **0 of 2 accepted**. The count changes as each Feature passes review. At 2 of 2 the Milestone stays active and becomes **ready for review**. A maintainer checks that the result meets the goal before confirming completion against the reviewed commit.
 
-The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones-in-the-development-cli) shows how to link a Milestone from a Roadmap and confirm completion. Completing a Milestone never publishes a package.
+The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones) shows how to link a Milestone from a Roadmap and confirm completion. Completing a Milestone never publishes a package.
 
 </details>
 
@@ -242,7 +252,7 @@ uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 sh tests/run.sh
 uv build
-uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.4.0-py3-none-any.whl docbokki --version
 ```
 
 The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.

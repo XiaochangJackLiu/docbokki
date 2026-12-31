@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
-- The README and agent skill now use docbokki’s [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) to show how to check release scope and trace Feature acceptance to evidence.
+Plan releases in Git with two optional document types, Roadmaps and Milestones. Existing projects can keep their current register format.
+
+- Follow the [planning walkthrough](README.md#plan-a-release) or ask the matching agent skill to trace Feature acceptance to evidence in the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md).
 - Group Features into Milestones and show outstanding scope with `docbokki milestone ID`. Link Milestones from Roadmaps to see distinct Feature counts. A maintainer confirms completion against a reviewed revision.
-- Opt in to Roadmaps with `docbokki init --planning` in an existing version 2 `docs/` register. Publish multiple reviewed plans, select a primary and read Now, Next and Later in Markdown or JSON. Older clients cannot validate the resulting version 3 register.
+- Opt in to Roadmaps with `docbokki init --planning` in an existing version 2 `docs/` register. Publish multiple reviewed plans, select a primary and read Now, Next and Later in Markdown or JSON. Before upgrading the register to version 3, update the CLI on every checkout and in CI. Version 0.3.3 cannot read the new format.
 
 ## 0.3.3
 
