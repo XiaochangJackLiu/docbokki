@@ -13,7 +13,6 @@ from pathlib import Path, PurePosixPath
 from . import milestone, roadmap
 from .documents import (
     DOCS,
-    FOLDERS,
     SLUG,
     UID,
     add_reference,
@@ -52,8 +51,8 @@ from .project import (
     CONFIG,
     INDEX,
     MILESTONE_RULE,
-    PLANNING,
     discover,
+    folders,
     has_lf_rules,
     initialize,
     lf_guidance,
@@ -82,7 +81,8 @@ def read_all(root, register):
     index = {}
     base = root / register
     require(not base.is_symlink(), f"{register} cannot be a symlink")
-    for folder_name in FOLDERS.values():
+    version = register_version(read_scaffold(root, register), register)
+    for folder_name in folders(version):
         folder = base / folder_name
         require(not folder.is_symlink(), f"unexpected symlink at {folder.name}")
         require(not folder.exists() or folder.is_dir(), f"expected directory {folder}")
@@ -90,7 +90,7 @@ def read_all(root, register):
             continue
         for entry in sorted(folder.iterdir()):
             if entry.name.startswith(".docbokki-tmp-") or (
-                register == DOCS and not formal_name(entry.name)
+                register == DOCS and not formal_name(entry.name, version)
             ):
                 continue
             require(not entry.is_symlink(), f"unexpected symlink at {entry.name}")
@@ -346,7 +346,13 @@ def parse_args():
     cmds = cli.add_subparsers(dest="action", required=True)
     init = cmds.add_parser("init", help="initialize a register in the current Git worktree root")
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
-    init.add_argument(
+    upgrades = init.add_mutually_exclusive_group()
+    upgrades.add_argument(
+        "--execution",
+        action="store_true",
+        help="enable Plan and Task records in an existing docs/ register",
+    )
+    upgrades.add_argument(
         "--planning", action="store_true", help="enable Roadmaps in an existing docs/ register"
     )
     plan = cmds.add_parser("roadmap", help="read a plan or select the primary Roadmap")
@@ -585,8 +591,8 @@ def publish(root, register, scaffold, index, changes, primary):
     Graph(index, register_version(scaffold, register), primary)
     if config in scaffold:
         proposed = {listing: render_index(index, register, primary)}
-        if register == DOCS and scaffold[config].startswith(PLANNING):
-            proposed[config] = planning_config(primary)
+        if register_version(scaffold, register) >= 3:
+            proposed[config] = planning_config(primary, register_version(scaffold, register) == 4)
             attr = register / ATTRIBUTES
             if any(r["type"] == "milestone" for r in index.values()) and not has_lf_rules(
                 scaffold[attr], planning=True, milestones=True
@@ -612,7 +618,7 @@ def main():
             if journal_path(root).exists():
                 require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
                 recover(root)
-            initialize(root, args.dry_run, read_all, args.planning)
+            initialize(root, args.dry_run, read_all, args.planning, args.execution)
             return
         staged = args.action == "check" and args.staged
         if staged:
@@ -624,9 +630,11 @@ def main():
         tree = git(root, "write-tree") if staged else None
         register = discover(root, tree=tree)
         parents = checked_parents(root)
-        index = read_staged(root, tree, register, validate) if staged else read_all(root, register)
         scaffold = {}
-        if not staged:
+        if staged:
+            index, format_version = read_staged(root, tree, register, validate)
+        else:
+            index = read_all(root, register)
             scaffold = read_scaffold(root, register)
             if args.action == "list" and args.markdown:
                 planning, primary = planning_selection(scaffold, index, register)
@@ -634,6 +642,10 @@ def main():
                 planning, primary = validate_scaffold(scaffold, index, register)
             format_version = register_version(scaffold, register)
             graph = Graph(index, format_version, primary)
+        require(
+            format_version == 4 or all(p.version < 4 for p in parents),
+            "cannot downgrade an execution register",
+        )
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
         if relocating:
             if len(parents) > 1:
@@ -797,7 +809,7 @@ def main():
             path = location(updated_record, register)
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
-        if creating and record["type"] in ("roadmap", "milestone"):
+        if creating and record["type"] in ("roadmap", "milestone", "plan", "task"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:

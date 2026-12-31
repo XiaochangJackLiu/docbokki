@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 from markdown_it import MarkdownIt
 
-from .ontology import FOLDERS, PREFIX, RECORDS
+from .ontology import FOLDERS, PREFIX, RECORDS, kinds
 
 KIND = {prefix: kind for kind, prefix in PREFIX.items()}
 
@@ -52,7 +52,9 @@ LEGACY = Path("records")
 DOCS = Path("docs")
 
 
-def formal_name(name):
+def formal_name(name, version=3):
+    if version < 4 and name.partition("-")[0] in {PREFIX[k] for k in kinds(4) - kinds(3)}:
+        return False
     # Reserve the new namespaces even when the numeric suffix is malformed.
     return (
         UID.match(name) is not None
@@ -262,10 +264,10 @@ def validate_references(record, index, check_local_file, register=LEGACY):
 
 def validate_links(record, index, links, plain, check_local_file, register):
     # Reserve planning IDs only in registers that use their namespaces.
-    extra = "R" if any(uid.startswith("R-") for uid in index) else ""
-    if record["type"] in ("roadmap", "milestone") or any(uid.startswith("M-") for uid in index):
-        extra += "M"
-    bare_id = re.compile(rf"(?<![A-Za-z0-9])(?:DS|[FDTA{extra}])-[0-9]{{5}}(?![A-Za-z0-9])")
+    enabled = kinds(2) | {kind_of(uid) for uid in index}
+    if record["type"] == "roadmap":
+        enabled.add("milestone")
+    bare_id = re.compile(rf"(?<![A-Za-z0-9]){id_pattern(enabled)}[0-9]{{5}}(?![A-Za-z0-9])")
     for value in plain:
         for match in bare_id.finditer(value):
             require(match.group() == record["uid"], f"link the document mentioned as {match.group()}")

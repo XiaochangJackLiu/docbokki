@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from .documents import (
+    DOCS,
     LEGACY,
     PREFIX,
     add_reference,
@@ -22,7 +23,7 @@ from .documents import (
 from .git import git, parent_revisions
 from .graph import Graph
 from .ontology import MIN_VERSION, REVIEWED_STATES, REVISIONED, STATES
-from .project import verify_relocation, verify_relocation_merge
+from .project import CONFIG, register_version, verify_relocation, verify_relocation_merge
 
 
 def common_directory(root):
@@ -184,6 +185,20 @@ def compatible(root, left, right):
             )
 
 
+class Snapshot(dict):
+    """Carry settings with a historical tree, including an empty register."""
+
+    def __init__(self, version=2):
+        super().__init__()
+        self.version = version
+
+
+@cache
+def config_version(root, blob):
+    data = subprocess.check_output(["git", "-C", root, "cat-file", "blob", blob])
+    return register_version({DOCS / CONFIG: data}, DOCS)
+
+
 @cache
 def history(root, tip):
     """Follow the live path through each parent. A prior draft can leave the path on its own branch."""
@@ -202,7 +217,7 @@ def history(root, tip):
         "records",
         "docs",
     ).splitlines()
-    view = {}
+    view = Snapshot()
     for line in lines:
         commit, *parents = line.split()
         trees = [snapshots[p] for p in parents]
@@ -212,12 +227,16 @@ def history(root, tip):
         for i, left in enumerate(trees):
             for right in trees[i + 1 :]:
                 compatible(root, left, right)
-        view = {}
-        raw = git(root, "ls-tree", "-r", commit, "--", "records", "docs")
-        for row in raw.splitlines():
+        rows = git(root, "ls-tree", "-r", commit, "--", "records", "docs").splitlines()
+        version = next(
+            (config_version(root, row.split()[2]) for row in rows if row.endswith("\tdocs/docbokki.toml")),
+            2,
+        )
+        view = Snapshot(version)
+        for row in rows:
             meta, name = row.split("\t", 1)
             uid = path_uid(name)
-            if uid:
+            if uid and MIN_VERSION[kind_of(uid)] <= version:
                 require(uid not in view, f"{uid}: duplicate formal paths in {commit}")
                 blob = meta.split()[2]
                 record = blob_record(root, blob)
@@ -285,14 +304,14 @@ def checked_parents(root):
                 compatible(root, parent, view)
         parents.append(view)
     require(not git(root, "ls-files", "-u", "--", "records", "docs"), "unresolved record conflicts")
-    return parents or [{}]
+    return parents or [Snapshot()]
 
 
 def validate_branch_links(root, view, tip=None):
     index = {uid: blob_record(root, entry.blob) for uid, entry in view.items()}
 
     if all(r.get("schema") == 3 for r in index.values()):
-        Graph(index, max((MIN_VERSION[r["type"]] for r in index.values()), default=2))
+        Graph(index, view.version)
 
     def local_file(relative):
         if tip is None:

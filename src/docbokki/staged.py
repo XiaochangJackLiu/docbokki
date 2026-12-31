@@ -7,7 +7,7 @@ from pathlib import Path
 from .documents import DOCS, UID, decode, encoded, formal_name, kind_of, location, path_uid, require
 from .git import git
 from .graph import Graph
-from .project import KINDS, register_version, scaffold_contents, validate_scaffold
+from .project import folders, register_version, scaffold_contents, validate_scaffold
 
 
 def read_staged(root, tree, register, validate):
@@ -17,9 +17,8 @@ def read_staged(root, tree, register, validate):
     )
     index, directories = {}, set()
     scaffold = {}
-    for row in result.stdout.split(b"\0"):
-        if not row:
-            continue
+    rows = result.stdout.split(b"\0")[:-1]
+    for row in rows:
         info, name = row.split(b"\t", 1)
         path = Path(os.fsdecode(name))
         parts = path.parts
@@ -28,10 +27,15 @@ def read_staged(root, tree, register, validate):
             mode, _, obj = info.split()
             require(mode in (b"100644", b"100755"), f"expected regular file {path}")
             scaffold[path] = subprocess.check_output(["git", "-C", root, "cat-file", "blob", obj])
-        if parts[1] not in KINDS:
+    version = register_version(scaffold, register)
+    for row in rows:
+        info, name = row.split(b"\t", 1)
+        path = Path(os.fsdecode(name))
+        parts = path.parts
+        if parts[1] not in folders(version):
             continue
         require(len(parts) >= 3, f"invalid register directory {path}")
-        if register == DOCS and not formal_name(parts[2]):
+        if register == DOCS and not formal_name(parts[2], version):
             continue
         if parts[1] == "features":
             owner = parts[2]
@@ -71,4 +75,4 @@ def read_staged(root, tree, register, validate):
         validate(root, record, index, register, staged_file=local_file)
     _, primary = validate_scaffold(scaffold, index, register)
     Graph(index, register_version(scaffold, register), primary)
-    return index
+    return index, version
