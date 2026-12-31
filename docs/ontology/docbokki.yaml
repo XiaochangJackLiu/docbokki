@@ -1,12 +1,18 @@
-# Design vocabulary for humans and tools. Not a register or a runtime schema.
-# Keys are local to this vocabulary. A stage on a relation describes its semantics,
-# even where the underlying Markdown link is already checked.
+# Draft package resource for 0.5.0. The 0.4 CLI does not load this file.
+# At implementation, edit only src/docbokki/ontology.yaml and generate this copy.
+# This version describes the resource structure, independent of register and file versions.
+ontology_version: 1
+
 stages:
   implemented: Checked or produced by docbokki 0.4.0 in the indicated register.
   agreed: Specified for 0.5.0, unavailable in 0.4.0.
   candidate: Possible extension without a reserved prefix or delivery commitment.
   contextual: Meaning supplied by an author or an external system.
 
+# Only register_additions enables kinds. Stage alone never enables any kind.
+# layout is flat or feature_directory. Initial state is independent of mapping order.
+# review_from is null for types without receipts. A reviewed-to-reviewed transition
+# retains the same receipt. A transition back to the initial state reopens a record.
 # Transitions list legal destinations by source state. A receipt is required
 # in each listed reviewed state, including states that retain an earlier receipt.
 records:
@@ -14,6 +20,9 @@ records:
     stage: implemented
     prefix: F
     folder: features
+    layout: feature_directory
+    initial: planned
+    review_from: delivered
     purpose: Outcome and criteria for accepting it
     transitions: {planned: [active], active: [delivered], delivered: [accepted], accepted: []}
     reviewed: [accepted]
@@ -21,6 +30,9 @@ records:
     stage: implemented
     prefix: A
     folder: architecture
+    layout: flat
+    initial: draft
+    review_from: draft
     purpose: Durable structure and boundaries
     transitions: &reviewable {draft: [active], active: [draft, retired], retired: []}
     reviewed: [active, retired]
@@ -28,6 +40,9 @@ records:
     stage: implemented
     prefix: DS
     folder: design
+    layout: flat
+    initial: draft
+    review_from: draft
     purpose: Solution for one or more Features
     transitions: *reviewable
     reviewed: [active, retired]
@@ -35,6 +50,9 @@ records:
     stage: implemented
     prefix: D
     folder: decisions
+    layout: flat
+    initial: proposed
+    review_from: proposed
     purpose: Choice, alternatives and consequences
     transitions: {proposed: [accepted, rejected], accepted: [superseded], rejected: [], superseded: []}
     reviewed: [accepted, superseded]
@@ -42,6 +60,9 @@ records:
     stage: implemented
     prefix: T
     folder: terms
+    layout: flat
+    initial: draft
+    review_from: draft
     purpose: Canonical definition in project context
     transitions: {draft: [active], active: [retired], retired: []}
     reviewed: [active, retired]
@@ -49,6 +70,9 @@ records:
     stage: implemented
     prefix: R
     folder: roadmaps
+    layout: flat
+    initial: draft
+    review_from: draft
     purpose: Prioritized outcomes
     transitions: *reviewable
     reviewed: [active, retired]
@@ -56,6 +80,9 @@ records:
     stage: implemented
     prefix: M
     folder: milestones
+    layout: flat
+    initial: planned
+    review_from: active
     purpose: Delivery goal, scope and completion judgment
     transitions: {planned: [active], active: [completed], completed: []}
     reviewed: [completed]
@@ -63,6 +90,9 @@ records:
     stage: agreed
     prefix: P
     folder: plans
+    layout: flat
+    initial: draft
+    review_from: draft
     purpose: Rationale and preferred sequence of work
     transitions: *reviewable
     reviewed: [active, retired]
@@ -70,6 +100,9 @@ records:
     stage: agreed
     prefix: TK
     folder: tasks
+    layout: flat
+    initial: open
+    review_from: null
     purpose: One verifiable action and its handoff
     transitions:
       open: [in-progress, canceled]
@@ -117,9 +150,17 @@ entities:
 # Read "from -> to". targets counts distinct targets per source, sources the reverse.
 # record is the union of records above. Arrays of types denote unions.
 # Each source owns the assertion unless stated otherwise. Inverse names are lookups.
+# A binding selects a fixed parser adapter. Require min_register and a binding
+# for every operational relation. Unbound contextual and candidate entries stay inert.
+# ordered, unique, acyclic and forbid_self default to false. owner defaults to source.
+# unique rejects a repeated target within a source. Check both files for owner: both.
+# satisfied_by identifies the prerequisite state. Prose fields never drive validation.
 relations:
   references:
     stage: implemented
+    min_register: 2
+    binding: bound_links
+    forbid_self: true
     from: record
     to: record
     targets: "0..*"
@@ -128,6 +169,8 @@ relations:
     rule: Bound link to a different enabled record at its canonical path. Terms use the definition anchor.
   cites_file:
     stage: implemented
+    min_register: 2
+    binding: local_links
     from: record
     to: resource
     targets: "0..*"
@@ -136,6 +179,8 @@ relations:
     rule: A local supporting link must resolve in the selected tree. Its content has no inferred status.
   designs:
     stage: implemented
+    min_register: 2
+    binding: design_feature_links
     from: design
     to: feature
     targets: "1..*"
@@ -145,6 +190,8 @@ relations:
     rule: All bound Design and Feature links between these types must be reciprocal.
   primary:
     stage: implemented
+    min_register: 3
+    binding: primary_roadmap
     from: register
     to: roadmap
     targets: "0..1"
@@ -153,6 +200,9 @@ relations:
     rule: Exactly one active default whenever any Roadmap is active. Otherwise none.
   prioritizes:
     stage: implemented
+    min_register: 3
+    binding: roadmap_outcomes
+    ordered: true
     from: roadmap
     to: outcome
     targets: "0..*"
@@ -161,6 +211,8 @@ relations:
     rule: Preserve section and order, including outcomes expressed only in prose.
   schedules:
     stage: implemented
+    min_register: 3
+    binding: leading_milestone
     from: outcome
     to: milestone
     targets: "0..1"
@@ -169,6 +221,9 @@ relations:
     rule: Optional leading link. A Milestone can occur only once across a given Roadmap.
   includes:
     stage: implemented
+    min_register: 3
+    binding: scope_members
+    unique: true
     from: milestone
     to: feature
     targets: "0..*"
@@ -177,6 +232,8 @@ relations:
     rule: Unique Scope entries. Completion requires nonempty accepted scope and explicit review.
   has_receipt:
     stage: implemented
+    min_register: 2
+    binding: record_approval
     from: [feature, architecture, design, decision, term, roadmap, milestone]
     to: receipt
     targets: "0..1"
@@ -185,6 +242,9 @@ relations:
     rule: Present exactly in reviewed states. Binds only the reviewed record version.
   tracks:
     stage: implemented
+    min_register: 2
+    binding: pull_requests
+    unique: true
     from: feature
     to: pull_request
     targets: "0..*"
@@ -193,6 +253,8 @@ relations:
     rule: Unique URLs per Feature. A merge cannot supply acceptance.
   supplies:
     stage: implemented
+    min_register: 2
+    binding: feature_evidence
     from: feature
     to: evidence
     targets: "0..*"
@@ -201,6 +263,8 @@ relations:
     rule: Delivery evidence by delivered. Acceptance also requires acceptance evidence with command and note.
   cites_revision:
     stage: implemented
+    min_register: 2
+    binding: evidence_file
     from: evidence
     to: file_revision
     targets: "1"
@@ -209,6 +273,8 @@ relations:
     rule: File must exist at the recorded commit.
   has_plan_receipt:
     stage: agreed
+    min_register: 4
+    binding: plan_approval
     from: plan
     to: plan_receipt
     targets: "0..1"
@@ -217,6 +283,10 @@ relations:
     rule: Review the committed Plan on activation. A new order requires new review.
   orders:
     stage: agreed
+    min_register: 4
+    binding: steps
+    ordered: true
+    unique: true
     from: plan
     to: task
     targets: "0..*"
@@ -225,6 +295,9 @@ relations:
     rule: Preserve Steps order. Unique within a Plan. Never infer a prerequisite.
   contributes_to:
     stage: agreed
+    min_register: 4
+    binding: owning_feature
+    unique: true
     from: task
     to: feature
     targets: "1"
@@ -233,6 +306,12 @@ relations:
     rule: One owning Feature even when the Task is outside every Plan.
   depends_on:
     stage: agreed
+    min_register: 4
+    binding: prerequisites
+    unique: true
+    forbid_self: true
+    acyclic: true
+    satisfied_by: done
     from: task
     to: task
     targets: "0..*"
@@ -241,6 +320,9 @@ relations:
     rule: Unique direct edges. Reject cycles across the entire register. Only done satisfies a prerequisite.
   records_attempt:
     stage: agreed
+    min_register: 4
+    binding: task_evidence
+    ordered: true
     from: task
     to: attempt
     targets: "0..*"
@@ -249,6 +331,8 @@ relations:
     rule: Retain ordered history. Completion requires the latest applicable attempt to pass.
   tests_revision:
     stage: agreed
+    min_register: 4
+    binding: attempt_file
     from: attempt
     to: file_revision
     targets: "1"

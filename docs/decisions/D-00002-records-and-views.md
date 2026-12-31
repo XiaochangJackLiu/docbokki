@@ -39,6 +39,12 @@ A Task dependency tells us that a test must pass before a tutorial can be record
 
 Use a Plan when contributors need to share and review an order independently. For one action, a Task alone suffices. For a private sequence, keep a checklist. The [handoff design](../design/DS-00003-plan-task-handoff.md "DS-00003") tests this choice against two teams sharing work. A generated list can show available work, but only the team can explain and approve the order it prefers.
 
+## Agreed use of the ontology in 0.5.0
+
+Bundle one versioned ontology with the CLI. Use it for existing and new types, lifecycle rules, review requirements and structural relationships. Python parses documents, checks Git history and evidence, and traverses the validated graph. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") defines the boundary and verification plan.
+
+Maintaining a separate Python table alongside an advisory vocabulary would let the CLI and documentation disagree. Project-defined rules would also let the same record mean different things across repositories. Keep extensions out of 0.5.0. This choice requires packaging and checking the resource wherever the validator runs, including the staged hook. An invalid resource must stop validation and writes.
+
 ## Agreed execution rules for 0.5.0
 
 1. **Review Plans independently.** A Plan has its own ID. Activation requires review of the exact committed rationale and ordered Task links. Reordering requires a fresh review. Task progress leaves the Plan receipt intact.

@@ -31,11 +31,11 @@ The [Product roadmap](roadmaps/R-00001-product.md "R-00001") sets the current pr
 | Target | Capability | Test in docbokki’s own repository |
 | --- | --- | --- |
 | 0.4 | Roadmaps and milestones | A maintainer can move an outcome from Next to Now and see which features still need acceptance. |
-| 0.5 | Plans, Tasks and dependencies | A fresh clone reveals the next available action, why an earlier step is blocked and how to verify the result. |
+| 0.5 | Bundled ontology, Plans, Tasks and dependencies | The installed CLI uses the same rules to validate links and explain which action can start in a fresh clone. |
 | 0.6 | Search, backlinks and guides | Starting with “TestPyPI”, a reader can find the release procedure and the features that depend on it. |
 | 0.7 | Agent context | An agent can explain the scope of a change and cite the relevant decisions before editing code. |
 | 0.8 | Change impact | A reviewer can see which records cite a changed file and decide which need revision. |
 | 0.9 | Visualization | A reader can follow a milestone through its features to evidence and back to the source records. |
 | 1.0 | Compatibility | A project can upgrade without losing IDs, links, history or review receipts. |
 
-Use the [draft handoff design](design/DS-00003-plan-task-handoff.md "DS-00003") to test the next step. If changing the order of work requires editing a dependency or copying a status between files, revise the model before adding more record types.
+The [runtime design](design/DS-00004-ontology-runtime.md "DS-00004") makes the ontology operational in 0.5. Later discovery and context tools can reuse the same validated relationships. Use the [draft handoff design](design/DS-00003-plan-task-handoff.md "DS-00003") to test the next step. If changing the order of work requires editing a dependency or copying a status between files, revise the model before adding more record types.

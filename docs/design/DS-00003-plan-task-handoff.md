@@ -9,7 +9,7 @@ approval: null
 
 # Plan order, Task dependencies and verified handoffs
 
-**Draft for the [0.5.0 handoff](../milestones/M-00003-0-5-execution.md "M-00003").** The [six execution decisions](../decisions/D-00002-records-and-views.md "D-00002") establish the behavior. The technical choices below follow the [document ontology](../architecture/A-00004-document-ontology.md "A-00004"). The 0.4.0 CLI cannot create Plans or Tasks.
+**Draft for the [0.5.0 handoff](../milestones/M-00003-0-5-execution.md "M-00003").** The [six execution decisions](../decisions/D-00002-records-and-views.md "D-00002") establish the behavior. The technical choices below follow the [document ontology](../architecture/A-00004-document-ontology.md "A-00004"). The [ontology runtime](DS-00004-ontology-runtime.md "DS-00004") supplies the type, lifecycle and relationship rules for these commands. The 0.4.0 CLI cannot create Plans or Tasks.
 
 A maintainer wants to finish the export tutorial first. It depends on a test that still fails. A new contributor needs to know which check failed, how to resume it and what else is available. A sorted list of Features cannot answer those questions.
 
@@ -165,11 +165,12 @@ Preflight reserved paths and conflicts before updating settings, scoped LF rules
 
 Verify the example in independent clones. Compare human and JSON output at the same commit. Change only the worktree and check the dirty flag. Stage a cycle, repair it only in the worktree and confirm staged validation still fails. Exercise independent ID collisions, stale Plan approval, a missing evidence file, a failed check after a pass and a canceled prerequisite. Confirm existing Feature and Milestone receipts remain byte-identical.
 
-## Suggested delivery order after review
+## Delivery order after review
 
-1. Prove the opt-in upgrade, allocation, staged validation and rollback on a conflicting path. Keep existing register versions in the test matrix.
-2. Implement Task creation, dependencies, handoff and verification. Demonstrate a cross-Feature blocker without a Plan.
-3. Add ordered Plans and the Plan, Task and next-action views. Reproduce the example in clean clones, then document the installed CLI and agent workflow before delivery review.
+1. Establish parity for existing registers using the bundled ontology. Verify staged resource isolation and prove that changing a test rule changes behavior.
+2. Prove the opt-in upgrade, allocation, staged validation and rollback on a conflicting path. Keep existing register versions in the test matrix.
+3. Implement Task creation, dependencies, handoff and verification. Demonstrate a cross-Feature blocker without a Plan.
+4. Add ordered Plans and the Plan, Task and next-action views. Reproduce the example in clean clones, then document the installed CLI and agent workflow before delivery review.
 
 ## Review cases before implementation
 

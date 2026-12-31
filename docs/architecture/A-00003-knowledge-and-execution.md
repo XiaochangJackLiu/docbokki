@@ -11,7 +11,7 @@ approval: null
 
 The [product vision](../vision.md) asks a person and an agent to continue the same work from a checkout. The [runtime architecture](A-00002-runtime.md "A-00002") already provides Markdown records, stable IDs, Git evidence and exact-version review. Version 0.4 adds Roadmaps and Milestones. This draft describes the Plan and Task behavior agreed for 0.5.0. Guides remain a later candidate.
 
-See the [document ontology](A-00004-document-ontology.md "A-00004") for the full set of relationships, allowed counts and candidate types.
+The installed 0.5.0 CLI will load the [document ontology](A-00004-document-ontology.md "A-00004") and build a validated graph for each snapshot. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") defines which rules the package declares, how Python applies them and how earlier registers keep their behavior.
 
 ## Where facts live
 

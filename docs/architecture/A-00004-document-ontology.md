@@ -11,7 +11,20 @@ approval: null
 
 **Which links can change what a contributor should do next?** A Task can require another Task. A Plan can put the same two Tasks in either order. A Design can explain why both are needed. Only the prerequisite can block work.
 
-This draft defines what each kind of document represents, where a relationship is written and which conclusions a reader may draw. Use the [YAML vocabulary](../ontology/docbokki.yaml) for names, inverse lookups, cardinalities and state transitions. It describes the model for review. The CLI does not load it.
+The 0.5.0 CLI will use the [ontology resource](../ontology/docbokki.yaml) to validate records and build the graph that answers this question. The [0.4.0 runtime](A-00002-runtime.md "A-00002") still declares these rules in Python. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") explains how to migrate them and test compatibility.
+
+## What the CLI will enforce
+
+The installed package supplies one versioned ontology. Each register selects its supported types and relationships. Register v4 enables Plans and Tasks. A project cannot enable a candidate type by changing a file in its checkout.
+
+| Declared in the ontology | Evaluated by Python |
+| --- | --- |
+| Prefix, directory, layout and initial state | Allocate an ID and construct the canonical path |
+| Legal transitions, review source and states requiring a receipt | Verify the candidate bytes and Git ancestry before recording a transition |
+| Binding, endpoints, cardinality, ownership and inverse name | Parse links from the selected tree, validate both directions and build reverse lookups |
+| Ordering, uniqueness, cycle constraints and prerequisite satisfaction state | Traverse the graph and explain the next available action |
+
+For example, `orders` binds to Plan Steps and preserves order. `depends_on` binds to Task Prerequisites, forbids cycles and requires `done`. A contributor can therefore reorder a Plan without changing which Tasks are blocked. An ordinary reference contributes neither rule.
 
 ## Read the graph
 

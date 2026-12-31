@@ -42,6 +42,7 @@
 - [DS-00001 Roadmap records and primary selection](design/DS-00001-roadmap-records.md "DS-00001") — active
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
 - [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
+- [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
 
 ## Decisions
 

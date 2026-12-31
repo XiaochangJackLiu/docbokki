@@ -20,6 +20,8 @@ This is the next outcome in the [Product roadmap](../../roadmaps/R-00001-product
 
 A Task describes one verifiable action for one Feature. An optional Plan records the preferred order for tackling Tasks across Features and explains the reasons for that order. The same Task can appear in two Plans. Keep its progress, prerequisites and verification in one place.
 
+The installed CLI must use one bundled ontology for the existing records and the new Plan and Task types. A clean clone needs only the matching CLI and the project records. The same graph drives validation, blocker explanations and recommendations.
+
 ## Acceptance criteria
 
 1. Start with a single Task outside any Plan or Milestone. Give it one owning Feature, a concrete action and a check with an expected result. Leave the Feature file and any existing approval untouched.
@@ -28,9 +30,14 @@ A Task describes one verifiable action for one Feature. An optional Plan records
 4. Pause a Task after a failed check. In a clean clone, show its handoff separately and skip it in recommendations even when its prerequisites are done. Use the handoff to reproduce the failure, resume the Task explicitly and record a passing result against the fix. Verify that both a command and a reproducible manual procedure can count as evidence. Require the file and revision tested, expected and observed results and a passing verdict. Reject incomplete evidence and a failed latest check.
 5. Use `next` globally and by Feature in Task ID order, and by active Plan in authored order. Show a person and an agent the same order, blockers, next actions, verification and source paths. Include the revision and local change indicator. Distinguish an empty Plan, blocked work and finished work. Never claim exclusive ownership across clones.
 6. Reject invalid staged records even when the worktree has been repaired. Check independent clone collisions. Show that reads and migration previews leave older registers unchanged. Upgrade v2 and v3 directly to register v4 with `init --execution` only after explicit opt-in. Preserve schema 3, existing record bytes, approvals, the primary Roadmap if present and unrelated Markdown. A second run changes nothing. Demonstrate that finishing all Tasks cannot accept a Feature, complete a Milestone or authorize a release.
+7. Prove that the installed CLI consumes the ontology. In isolated package fixtures, change one transition and one relationship bound without editing Python. Check that command behavior and staged validation follow the changed rules. Reject a broken or missing resource before any write. Ignore project overrides and keep candidate types unavailable.
+8. Compare legacy, v2 and v3 fixtures against 0.4.0 before enabling v4. Verify that the staged hook uses staged rules even when the working copy differs. Exercise both the installed wheel and an installation built from the source archive outside the source tree.
 
 ## Scope limits
 
-Keep private scratch work local. Leave issue assignment, scheduling, branch policy and deployment approvals with their current owners. Defer general document search, standalone review and experiment records, and automated execution of verification commands.
+Keep private scratch work local. Leave issue assignment, scheduling, branch policy and deployment approvals with their current owners. Defer user-defined ontology extensions, general document search, standalone review and experiment records, and automated execution of verification commands.
+
+## Designs
 
 - [Plan order, Task dependencies and verified handoffs](../../design/DS-00003-plan-task-handoff.md "DS-00003")
+- [Run document validation from the bundled ontology](../../design/DS-00004-ontology-runtime.md "DS-00004")
