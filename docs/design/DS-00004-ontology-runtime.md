@@ -13,7 +13,7 @@ approval: null
 
 ## One source for runtime rules
 
-The [draft resource](../ontology/docbokki.yaml) is reviewable here before implementation. When implementing the loader, move the authored source to `src/docbokki/ontology.yaml` and ship it in the wheel and source distribution. Preserve the current documentation path as a generated copy so reviewed Markdown links remain valid. Require byte equality in CI. The package is the only editable source after that move.
+The [package resource](../../src/docbokki/ontology.yaml) is the only editable source and ships in both distributions. Regenerate the [documentation copy](../ontology/docbokki.yaml) with `uv run --locked python scripts/sync_ontology.py` to keep reviewed links valid. Native CI requires byte equality.
 
 Load the packaged file via `importlib.resources` from the same package as the validator. A consuming project supplies its register version and records. Ignore any same-named project file, environment override or remote URL. Support no user-defined types in 0.5.0.
 

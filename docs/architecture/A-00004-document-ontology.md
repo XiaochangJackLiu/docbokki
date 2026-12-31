@@ -11,9 +11,9 @@ approval: null
 
 **Which links can change what a contributor should do next?** A Task can require another Task. A Plan can put the same two Tasks in either order. A Design can explain why both are needed. Only the prerequisite can block work.
 
-The 0.5.0 CLI will use the [ontology resource](../ontology/docbokki.yaml) to validate records and build the graph that answers this question. The [0.4.0 runtime](A-00002-runtime.md "A-00002") still declares these rules in Python. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") explains how to migrate them and test compatibility.
+The development CLI uses the [ontology resource](../ontology/docbokki.yaml) to validate records and build the graph that answers this question. The [0.4.0 runtime](A-00002-runtime.md "A-00002") still declares these rules in Python. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") explains how to migrate them and test compatibility.
 
-## What the CLI will enforce
+## What the CLI enforces
 
 The installed package supplies one versioned ontology. Each register selects its supported types and relationships. Register v4 enables Plans and Tasks. A project cannot enable a candidate type by changing a file in its checkout.
 
@@ -62,7 +62,7 @@ Read all records from the same commit, staged tree or worktree. Identify the rev
 | Implemented, register v2 and later | Architecture (`A`), Decision (`D`), Term (`T`) | System boundaries, the rationale for a choice, a canonical definition |
 | Implemented, register v2 and later | Feature (`F`), Design (`DS`) | Outcome and acceptance, solution for one or more Features |
 | Implemented, register v3 and later | Roadmap (`R`), Milestone (`M`) | Outcome priorities, delivery scope and completion |
-| Agreed for 0.5.0, register v4 | Plan (`P`), Task (`TK`) | Preferred order and rationale, verifiable action and handoff |
+| Implemented for 0.5.0, register v4 | Plan (`P`), Task (`TK`) | Preferred order and rationale, verifiable action and handoff |
 | Candidate, no assigned version | Guide, Scenario, Verification, Review, Experiment | Independently maintained knowledge described below |
 
 The register version determines which types can be used. A v4 project may have no Roadmaps, Milestones or Plans. Existing `records/` registers retain their history. No candidate reserves an ID, directory or lifecycle.
@@ -97,7 +97,7 @@ An approval receipt is embedded in the reviewed record. It binds the prior commi
 | Which Features does this Plan touch? | Follow each Step to its owning Feature and deduplicate. Traverse prerequisites separately to explain outside blockers. | An outside prerequisite adds no Step. A Plan confers no Milestone membership. |
 | What proves completion? | Inspect the latest applicable passing Task attempt, the Feature’s delivery and acceptance evidence, or the reviewed Milestone scope according to the question. | Finishing every Task cannot accept a Feature. Accepting every Feature cannot complete a Milestone. Publication has its own approvals. |
 
-The generated index and current planning summaries are views. The proposed next action, backlinks, search results, agent context, change impact reports and diagrams are also reproducible views. Regeneration must never alter authored links, state or evidence.
+The generated index and current planning summaries are views. The next action is another such view. Future backlinks, search results, agent context, change impact reports and diagrams can follow the same rule. Regeneration must never alter authored links, state or evidence.
 
 ## Candidates and existing documents
 

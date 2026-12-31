@@ -128,6 +128,30 @@ def exercise(tmp):
     )
 
 
+def collisions(tmp):
+    left, right = tmp / "left", tmp / "right"
+    run(tmp, "git", "init", "-qb", "main", left)
+    cli(left, "init")
+    cli(left, "init", "--execution")
+    feature = new(left, "feature", "Owner")
+    commit(left, "Shared feature")
+    run(tmp, "git", "clone", "-q", "--no-local", left, right)
+    for repo in [left, right]:
+        assert create(repo, repo.name, feature) == "TK-00001"
+        assert new(repo, "plan", repo.name, "--task", "TK-00001") == "P-00001"
+        commit(repo, repo.name)
+    run(right, "git", "fetch", "-q", left, "main:refs/heads/left")
+    cli(right, "check-merge", "left", error="independent allocations")
+    cli(right, "renumber-draft", "TK-00001", "--against", "left")
+    commit(right, "Move Task and its Step")
+    cli(right, "renumber-draft", "P-00001", "--against", "left")
+    commit(right, "Move Plan")
+    assert json.loads(cli(right, "plan", "P-00002", "--json"))["steps"] == ["TK-00002"]
+    cli(right, "check-merge", "left")
+    print("PASS independent Task and Plan collisions, Step repair and merge compatibility")
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp:
         exercise(Path(tmp))
+        collisions(Path(tmp))

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- [Hand off unfinished work](README.md#hand-off-unfinished-work) with standalone Tasks, independently reviewed Plans and `docbokki next`. Inspect blockers across Features, pause with a next step and record manual or command verification.
+- Preview the optional v4 upgrade with `docbokki init --execution --dry-run`. Upgrade v2 or v3 directly after updating all clients. Existing register formats remain readable.
+- The CLI now uses a bundled ontology for document types, lifecycles, approval rules and typed relationships. Checks use the package’s own rules and the selected Git tree.
+
 ## 0.4.0
 
 Plan releases in Git with two optional document types, Roadmaps and Milestones. Existing projects can keep their current register format.

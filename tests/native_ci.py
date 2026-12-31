@@ -26,7 +26,13 @@ def verify(tmp, expected_platform):
     version = tomllib.loads((PROJECT / "pyproject.toml").read_text())["project"]["version"]
     run(PROJECT, "uv", "build", "--out-dir", tmp / "dist")
     (sdist,) = (tmp / "dist").glob("*.tar.gz")
-    run(PROJECT, sys.executable, "scripts/check_release.py", tmp / "dist")
+    # uv also creates a .gitignore. Validate only the pair destined for publication.
+    artifacts = tmp / "artifacts"
+    artifacts.mkdir()
+    for suffix in ("*.whl", "*.tar.gz"):
+        (artifact,) = (tmp / "dist").glob(suffix)
+        (artifacts / artifact.name).write_bytes(artifact.read_bytes())
+    run(PROJECT, sys.executable, "scripts/check_release.py", artifacts)
     assert (PROJECT / "docs/ontology/docbokki.yaml").read_bytes() == (
         PROJECT / "src/docbokki/ontology.yaml"
     ).read_bytes()

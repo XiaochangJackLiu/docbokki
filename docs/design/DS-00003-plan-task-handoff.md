@@ -45,7 +45,7 @@ Keep `schema: 3` on each file. The register’s format version controls the enab
 | Plan | Opening prose | Objective and rationale for integration order |
 | Plan | Final `## Steps` | Ordered list of bound Task links, one per item. An empty Plan has no next action. |
 
-Use the existing relative path and ID link title convention. A prose citation adds neither a prerequisite nor a Step. Creation flags supply the structural links. One proposed safeguard is to reject duplicate structural input from flags and the body. The written Markdown is the single source for subsequent reads.
+Use the existing relative path and ID link title convention. A prose citation adds neither a prerequisite nor a Step. Creation flags supply the structural links. Reject duplicate structural input from flags and the body. A new Task body contains the action and Check. A new Plan body contains its objective and rationale. Use the complete structured Markdown body for subsequent edits. The written Markdown is the single source for subsequent reads.
 
 ## Availability and handoff
 
@@ -59,7 +59,7 @@ A prerequisite is satisfied only when it is done. Validate the whole graph, incl
 | `done` | Inspect the successful check and its source revision. |
 | `canceled` | Inspect the reason. Any dependent stays blocked until its prerequisites are revised. |
 
-Allow cancellation from any unfinished state with a reason. Edit the action, check and prerequisites only while open or paused. Changing the action, check or prerequisites invalidates prior observations for completion. Keep done and canceled records closed. Use a follow-up Task for changed work. In-progress work describes a checkout and confers no exclusive claim across clones.
+Allow cancellation from any unfinished state with a reason. Edit the action, check and prerequisites only while open or paused. Changing the action, check or prerequisites invalidates prior observations for completion. After an edit to the verification basis, record the number of existing observations in the managed `invalidated_attempts` field. Ignore that prefix when checking completion, even if a later edit restores the original wording. A pause or resume alone leaves the count unchanged. Keep done and canceled records closed. Use a follow-up Task for changed work. In-progress work describes a checkout and confers no exclusive claim across clones.
 
 Each observation records a reachable commit, repository file at that commit, command or manual procedure, expected outcome, observed result and verdict. Keep unsuccessful observations. Finishing requires the latest observation to pass for the current action and check, with every prerequisite still done. Validate the evidence before changing state. Never execute commands from a record. The existing [Feature evidence rules](../terms/T-00001-acceptance-evidence.md#definition "T-00001") still apply separately.
 
@@ -105,7 +105,7 @@ Pause the keyboard check while waiting for a reviewer. The accessibility Plan mu
 
 ## CLI contract for 0.5.0
 
-These examples describe the future interface. IDs assume an illustrative register where the referenced records already exist. The two creation examples illustrate syntax independently of the numbered handoff.
+These examples use the development CLI with a v4 register. IDs assume an illustrative register where the referenced records already exist. The two creation examples illustrate syntax independently of the numbered handoff.
 
 ```sh
 docbokki new task --title "Record the tutorial" --feature F-00002 --depends-on TK-00001 --body-file action.md
@@ -172,7 +172,7 @@ Verify the example in independent clones. Compare human and JSON output at the s
 3. Implement Task creation, dependencies, handoff and verification. Demonstrate a cross-Feature blocker without a Plan.
 4. Add ordered Plans and the Plan, Task and next-action views. Reproduce the example in clean clones, then document the installed CLI and agent workflow before delivery review.
 
-## Review cases before implementation
+## Regression cases
 
 In the initial handoff, global selection yields `TK-00003`. Filtering to Documentation yields `TK-00004`. Moving the tutorial within a Plan cannot unblock it. After the heading check is done, global selection yields `TK-00002`. Verify that an edit to the check after a pass requires fresh evidence even if a contributor later restores the old text.
 
