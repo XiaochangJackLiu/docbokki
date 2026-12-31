@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The README and agent skill now use docbokki’s [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) to show how to check release scope and trace Feature acceptance to evidence.
 - Group Features into Milestones and show outstanding scope with `docbokki milestone ID`. Link Milestones from Roadmaps to see distinct Feature counts. A maintainer confirms completion against a reviewed revision.
 - Opt in to Roadmaps with `docbokki init --planning` in an existing version 2 `docs/` register. Publish multiple reviewed plans, select a primary and read Now, Next and Later in Markdown or JSON. Older clients cannot validate the resulting version 3 register.
 

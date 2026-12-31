@@ -7,6 +7,10 @@
 
 - [R-00001 Product](roadmaps/R-00001-product.md "R-00001") — active (primary)
 
+## Milestones
+
+- [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — active
+
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft

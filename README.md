@@ -4,33 +4,36 @@
 
 <h1 align="center">docbokki</h1>
 
-<p align="center">Keep project documentation in Git, linked to the code it describes.</p>
+<p align="center">Keep project requirements, decisions and review evidence together in Git.</p>
 
 <p align="center">
+  <a href="#use-docbokki-in-your-project">For users</a> ·
   <a href="#quickstart">Quickstart</a> ·
+  <a href="#work-with-a-coding-agent">Agent skill</a> ·
   <a href="docs/roadmaps/R-00001-product.md">Product roadmap</a> ·
-  <a href="docs/index.md">Example index</a> ·
-  <a href=".agents/skills/docbokki/references/records.md">Record guide</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-## Five document types in 0.3.3
+## Use docbokki in your project
 
-Docbokki is a CLI and an optional agent skill. Each document is a Markdown file with a stable ID, so you can link related records and review them in a pull request.
+Use docbokki to write down what a feature should do, why you chose an approach and how you verified it. Your team can read the linked Markdown files on GitHub or in any editor. The CLI assigns stable IDs, updates the index and checks the links.
 
-| Type | Question it answers | Example from a CSV export |
-| --- | --- | --- |
-| Architecture (`A`) | How do the parts of the system fit together? | The reporting service reads data and sends it to an export worker. |
-| Feature (`F`) | What should users be able to do? | Download a report as a CSV file with column headings. |
-| Design (`DS`) | How will we implement a feature? | Write one row at a time to limit memory use. |
-| Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
-| Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
+**Try it without installing anything.** Can a team mark a milestone complete as soon as every feature is accepted? Follow the links in docbokki’s own release plan to find out.
 
-The development CLI supports seven types. It adds [Roadmaps](#try-roadmaps-in-a-development-checkout) to order outcomes and [Milestones](#track-a-milestone) to track which Features still need acceptance.
+1. Open the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) and read the goal and the two Features under **Scope**.
+2. Open the [Feature that defines completion](docs/features/F-00016/F-00016-milestones.md). Its acceptance criteria explain what counts as done. The verification notes describe what was tested.
+3. Read [Human completion](docs/design/DS-00002-milestone-scope.md#human-completion) in the linked Design. Even when both Features are accepted, a maintainer still needs to confirm that the goal was met.
+
+For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
+
+**Starting a new project?** Start with a single Feature. The published CLI supports [five document types](#five-document-types-in-033). Roadmaps and Milestones bring the total to seven in the [development preview](#development-preview).
 
 ## Quickstart
 
-Try it by documenting a CSV export feature and linking it to a design. Start at the root of **your own Git repository** with full history. You’ll need [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Imagine someone asks for a CSV export. Should the file include every row or only the rows that match the current filters? Record the answer and link it to the implementation plan.
+
+Start in **your own Git repository** with full history. You’ll need [Git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/). You can follow this walkthrough without a coding agent or a clone of docbokki.
 
 <a name="install-the-cli"></a>
 
@@ -43,9 +46,48 @@ docbokki --version
 
 Expect `docbokki 0.3.3`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
 
-### 2. Install the agent skill (optional)
+### 2. Initialize your project
 
-Skip to [step 3](#3-initialize-your-project) if you only use the CLI. To give a coding agent the same workflow, use [GitHub CLI](https://cli.github.com/manual/gh_skill_install) from your project root.
+Run these commands from your repository root. The first previews the files and the second creates them.
+
+```sh
+docbokki init --dry-run
+docbokki init
+```
+
+Open `docs/index.md` in your editor. Docbokki will add links here as you create documents. Commit the index together with `docs/docbokki.toml` and `docs/.gitattributes` so your teammates share the same setup.
+
+### 3. Record what the user needs
+
+```sh
+docbokki new feature --title "Export reports as CSV" --text "Export only rows matching the current filters. Include column headings."
+```
+
+In a new project the command prints `F-00001`. If you get a different ID, use it in the next step.
+
+### 4. Explain how it will work
+
+```sh
+docbokki new design --feature F-00001 --title "Stream CSV rows" --text "Apply the report filters before writing the header and streaming one matching row at a time."
+docbokki check
+```
+
+Expect `OK: 2 records` in a new project. Open `docs/index.md`, choose **Export reports as CSV**, then follow the link to **Stream CSV rows**. The Design links back to the Feature.
+
+### 5. Hand off the change
+
+Use `git status` to find the two new files and the updated index. Stage those three files, then check what your teammates will receive.
+
+```sh
+git diff --staged
+docbokki check --staged
+```
+
+Commit the files together and share the Feature link in your pull request. A reviewer can now check that the CSV contains the headings and excludes rows hidden by the filters.
+
+## Work with a coding agent
+
+The optional docbokki skill teaches a coding agent to follow the same links and check its work. Install the CLI first, then run [GitHub CLI](https://cli.github.com/manual/gh_skill_install) from your project root.
 
 ```sh
 gh skill install XiaochangJackLiu/docbokki --allow-hidden-dirs
@@ -64,46 +106,9 @@ Check that the version in `.agents/skills/docbokki/SKILL.md` matches `docbokki -
 
 </details>
 
-### 3. Initialize your project
+After the quickstart, try this prompt.
 
-```sh
-docbokki init --dry-run
-docbokki init
-```
-
-The first command previews the files. The second creates them.
-
-```text
-docs/
-├── docbokki.toml    # Project configuration
-├── index.md         # Links to your records
-└── .gitattributes   # Git line-ending rules
-```
-
-Review and commit these files before adding your first feature.
-
-### 4. Create a feature
-
-```sh
-docbokki new feature --title "Export reports as CSV" --text "Include column headings."
-```
-
-The command prints the feature ID. A new project starts with `F-00001`. If you get a different ID, use it in the next commands.
-
-### 5. Link a design and check the result
-
-```sh
-docbokki new design --feature F-00001 --title "Stream CSV rows" --text "Write one row at a time."
-docbokki list
-docbokki show F-00001
-docbokki check
-```
-
-In a new project, the final command prints `OK: 2 records`. Open `docs/index.md` and follow **Export reports as CSV** to **Stream CSV rows**. The design links back to the feature. Review the changes with `git status` and commit the records and updated index together.
-
-**Using an agent?** Try this prompt after creating the records.
-
-> Use the docbokki skill to find the CSV export feature. Follow its design link, explain how it limits memory use, and run the register checks.
+> Read the CSV export Feature and its linked Design. Which rows should appear in the file? Suggest two tests for the acceptance criteria, cite the documents you used, and run `docbokki check`.
 
 ## Explore an existing project
 
@@ -115,7 +120,19 @@ In a new project, the final command prints `OK: 2 records`. Open `docs/index.md`
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
-Docbokki maintains its own [document index](docs/index.md). This repository uses register version 3. From a full clone, use `uv run --locked docbokki roadmap R-00001` to read the [Product roadmap](docs/roadmaps/R-00001-product.md) and `uv run --locked docbokki check` to validate the register. See the [runtime architecture](docs/architecture/A-00002-runtime.md) or follow the [first feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md) to its decision and definition of acceptance evidence. The [record guide](.agents/skills/docbokki/references/records.md) covers links, approval of an exact revision and ID collisions across clones.
+### Five document types in 0.3.3
+
+Choose the document that answers the question your team needs to settle.
+
+| Type | Question it answers | Example from a CSV export |
+| --- | --- | --- |
+| Architecture (`A`) | How do the parts of the system fit together? | The reporting service reads data and sends it to an export worker. |
+| Feature (`F`) | What should users be able to do? | Download a report as a CSV file with column headings. |
+| Design (`DS`) | How will we implement a feature? | Write one row at a time to limit memory use. |
+| Decision (`D`) | Why did we choose this approach? | We chose CSV over XLSX because the importer only accepts plain text. |
+| Term (`T`) | What does a word mean in this project? | A “report row” represents one order that matches the active filters. |
+
+See the [record guide](.agents/skills/docbokki/references/records.md) for link syntax, review and approval of a specific revision.
 
 <details>
 <summary>Existing registers, initialization conflicts and Git history</summary>
@@ -127,25 +144,31 @@ Docbokki maintains its own [document index](docs/index.md). This repository uses
 
 </details>
 
-## Develop the CLI
+## Development preview
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and review workflow. From the root of a full clone of this repository, use CPython 3.13.18 and the locked dependencies.
+The examples below use the CLI from a full clone of **docbokki itself**. The published 0.3.3 CLI cannot read this repository’s version 3 register.
+
+### Inspect docbokki’s 0.4 plan
+
+Read the [Product roadmap](docs/roadmaps/R-00001-product.md) for priorities and the [0.4 Milestone](docs/milestones/M-00001-0-4-release-planning.md) for the Features in scope. Run these commands from the root of the clone.
 
 ```sh
-scripts/install-hooks
+uv run --locked docbokki roadmap
+uv run --locked docbokki milestone M-00001
+uv run --locked docbokki show F-00016
 uv run --locked docbokki check
-uv run --locked ruff format --check src scripts tests
-uv run --locked ruff check src scripts tests
-sh tests/run.sh
-uv build
-uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
 ```
 
-The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.
+The Milestone lists each Feature and its acceptance state. Use `show F-00016` to trace the Milestone implementation to its tests and approval receipt. For an agent, `uv run --locked docbokki milestone M-00001 --json` includes outstanding Feature IDs and whether the goal is ready for review. Completion requires a separate maintainer decision.
 
-## Try Roadmaps in a development checkout
+Browse the [document index](docs/index.md) for the [runtime architecture](docs/architecture/A-00002-runtime.md) and [first Feature](docs/features/F-00001/F-00001-self-host-the-docbokki-register.md).
 
-Roadmaps are available from this branch. The published 0.3.3 CLI cannot validate a planning register. Try the development CLI in a disposable Git repository first. From the root of the docbokki checkout, run the following in a POSIX shell.
+<details>
+<summary>Try Roadmaps and Milestones in a disposable project</summary>
+
+### Try Roadmaps in a development checkout
+
+From the root of the docbokki checkout, run the following in a POSIX shell. This creates a temporary repository for both examples.
 
 ```sh
 uv sync --locked
@@ -181,7 +204,7 @@ git commit -m "Activate the product roadmap"
 
 Read the [Roadmap guide](.agents/skills/docbokki/references/records.md#roadmaps-in-the-development-cli) to switch plans or revise priorities. Ordinary `init` keeps the five-type register format.
 
-## Track a Milestone
+### Track a Milestone
 
 Continue in the development checkout’s disposable repository. Give the Milestone a goal and link the Features it covers. Substitute the IDs printed by the CLI if yours differ.
 
@@ -200,6 +223,31 @@ git commit -m "Define the reporting milestone"
 The initial count is **0 of 2 accepted**. The count changes as each Feature passes review. At 2 of 2 the Milestone stays active and becomes **ready for review**. A maintainer checks that the result meets the goal before confirming completion against the reviewed commit.
 
 The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones-in-the-development-cli) shows how to link a Milestone from a Roadmap and confirm completion. Completing a Milestone never publishes a package.
+
+</details>
+
+## Develop the CLI
+
+To contribute to docbokki itself, see [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and review workflow.
+
+<details>
+<summary>Set up a development environment and run the tests</summary>
+
+From the root of a full clone of this repository, use CPython 3.13.18 and the locked dependencies.
+
+```sh
+scripts/install-hooks
+uv run --locked docbokki check
+uv run --locked ruff format --check src scripts tests
+uv run --locked ruff check src scripts tests
+sh tests/run.sh
+uv build
+uvx --from ./dist/docbokki-0.3.3-py3-none-any.whl docbokki --version
+```
+
+The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.
+
+</details>
 
 ## License
 
