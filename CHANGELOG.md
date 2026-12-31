@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
-- [Hand off unfinished work](README.md#hand-off-unfinished-work) with standalone Tasks, independently reviewed Plans and `docbokki next`. Inspect blockers across Features, pause with a next step and record manual or command verification.
-- Preview the optional v4 upgrade with `docbokki init --execution --dry-run`. Upgrade v2 or v3 directly after updating all clients. Existing register formats remain readable.
-- The CLI now uses a bundled ontology for document types, lifecycles, approval rules and typed relationships. Checks use the package’s own rules and the selected Git tree.
+[Hand off unfinished work](README.md#hand-off-unfinished-work) to a teammate or coding agent from a clean Git checkout. Plans and Tasks bring the total to nine document types.
+
+- Use `docbokki next` to find an open Task, explain blockers and show paused work. Filter by Feature or follow the order in a reviewed Plan. Use `--json` for the same information in an agent workflow.
+- Record prerequisites across Features, a reason and next step when pausing, and the observed outcome of a command or manual check. A Task needs a current passing result before it can finish.
+- The CLI uses a [bundled ontology](docs/architecture/A-00004-document-ontology.md) to validate document types, lifecycles, review requirements and relationships.
+
+**Upgrading from 0.4.0** — Existing registers keep their format. Update all clients, agent skills and CI jobs to 0.5.0 before enabling execution. In a v2 or v3 `docs/` register, run `docbokki init --execution --dry-run` to preview, then `docbokki init --execution` to opt into v4. Older clients cannot read v4.
 
 ## 0.4.0
 

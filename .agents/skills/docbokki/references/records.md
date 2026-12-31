@@ -2,7 +2,7 @@
 
 ## Files and links
 
-Each formal record has one UTF-8 Markdown file. YAML front matter carries its typed ID, type, immutable slug, state and approval information. A Feature also carries PR URLs and evidence coordinates. The first Markdown heading gives the title. Write intent, rationale or a definition in the body. Verification observations appear as readable paragraphs under the managed Verification notes heading. Use the CLI to manage formal metadata, filenames and evidence, and use `--body-file` to supply prose.
+Each formal record has one UTF-8 Markdown file. YAML front matter carries its typed ID, type, immutable slug, state and approval information. A Feature also carries PR URLs and evidence coordinates. The first Markdown heading gives the title. Write intent, rationale or a definition in the body. Feature observations appear under Verification notes. Each Task stores its ordered verification attempts in YAML. Use the CLI to manage formal metadata, filenames and evidence, and use `--body-file` to supply prose.
 
 The registrar assigns IDs independently from 00001 through 99999 for each type. Architecture files live in `docs/architecture/` (A). Every standalone Design has a repository-wide DS number and lives in `docs/design/`. Use `new design --feature ID` (repeat the option for shared designs). The registrar writes clickable links at both ends in one transaction. Use `link` to associate another open Feature. An association requiring an edit to a closed record fails. Small designs may stay inline in a Feature. A Feature owns the folder named for its ID. File stems combine the ID and slug, as in `docs/features/F-00001/F-00001-offline-install.md`. Decisions and Terms use `docs/decisions/` and `docs/terms/`. Existing `records/` registers retain the same internal structure. Registration derives a lowercase ASCII slug of up to 40 characters from the title. Supply `--slug` for a preferred spelling. A title without ASCII words defaults to the type name. Editing the title keeps the original path.
 
@@ -26,7 +26,7 @@ Use repository-relative paths for local supporting files and absolute HTTP(S) UR
 
 ## Roadmaps
 
-Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use docbokki 0.4.0 on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
+Roadmaps organize outcomes by priority. They have independent IDs and paths such as `docs/roadmaps/R-00001-product.md`. Use docbokki 0.5.0 on every checkout and in CI. Version 0.3.3 cannot validate register version 3. Preview the upgrade with `docbokki init --planning --dry-run` at the root of a version 2 project, then run `docbokki init --planning`. Commit the settings and attributes together. Legacy `records/` projects cannot opt in directly.
 
 Create a draft with `docbokki new roadmap --title Product --text "Plan the next release."`. This creates three empty sections. For a complete body use `--body-file FILE` with an introduction and the following headings in order. Omit the H1 and front matter.
 
@@ -78,9 +78,9 @@ For a nonempty, fully accepted scope, review the committed goal and the evidence
 
 ## Plans and Tasks
 
-Execution requires an existing `docs/` register at v2 or v3, a CLI with `init --execution` and explicit project opt-in. Run `docbokki init --execution --dry-run`. Resolve reported collisions before applying `docbokki init --execution`. Commit the updated settings and LF rules. Version 4 includes planning capabilities. Existing approvals, ordinary Markdown and primary Roadmap selection stay in place. Use the matching CLI for every checkout and CI job.
+Execution requires an existing `docs/` register at v2 or v3, docbokki 0.5.0 on all clients and CI, and explicit project opt-in. Run `docbokki init --execution --dry-run`. Resolve reported collisions before applying `docbokki init --execution`. Commit the updated settings and LF rules. Version 4 includes planning capabilities. Version 0.4.0 cannot validate a v4 register. Existing approvals, ordinary Markdown and primary Roadmap selection stay in place. Use the matching CLI for every checkout and CI job.
 
-For a Task body file, write the action in opening prose followed by `## Check` with a procedure and expected result. Create it with `docbokki new task --feature F-00001 --title "Check headings" --body-file headings.md`. Repeat `--depends-on ID` for prerequisites. The CLI writes the bound Feature and Prerequisites sections. Use `docbokki depend TK-00002 TK-00001` when the second Task needs the first. Append `--remove` to remove the prerequisite. A prose citation never blocks work.
+Tasks live in `docs/tasks/` and Plans in `docs/plans/`. For a Task body file, write the action in opening prose followed by `## Check` with a procedure and expected result. Create it with `docbokki new task --feature F-00001 --title "Check headings" --body-file headings.md`. Repeat `--depends-on ID` for prerequisites. The CLI writes the bound Feature and Prerequisites sections. Use `docbokki depend TK-00002 TK-00001` when the second Task needs the first. Append `--remove` to remove the prerequisite. A prose citation never blocks work.
 
 For a Plan, supply a rationale and repeat `--task ID` in the preferred order. Use `link PLAN_ID TASK_ID` to append a Step to a draft. To reorder, use `edit --body-file` with the complete body including the final `## Steps` ordered list. Commit and review the draft before `state PLAN_ID active --reviewed REV`. Commit the receipt. Reopen with `state PLAN_ID draft` and commit the reopening before editing a reviewed order. Review the new revision before reactivation. A retired Plan retains its history.
 
