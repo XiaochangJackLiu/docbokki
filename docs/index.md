@@ -46,6 +46,8 @@
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
 - [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
 - [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
+- [DS-00005 Search and backlinks in a single checkout](design/DS-00005-discovery-queries.md "DS-00005") — draft
+- [DS-00006 Guide lifecycle and register opt-in](design/DS-00006-guide-lifecycle.md "DS-00006") — draft
 
 ## Decisions
 

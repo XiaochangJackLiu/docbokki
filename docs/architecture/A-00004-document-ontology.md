@@ -11,7 +11,7 @@ approval: null
 
 **Which links can change what a contributor should do next?** A Task can require another Task. A Plan can put the same two Tasks in either order. A Design can explain why both are needed. Only the prerequisite can block work.
 
-The development CLI uses the [ontology resource](../ontology/docbokki.yaml) to validate records and build the graph that answers this question. The [0.4.0 runtime](A-00002-runtime.md "A-00002") still declares these rules in Python. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") explains how to migrate them and test compatibility.
+The 0.5.0 CLI uses the [ontology resource](../ontology/docbokki.yaml) to validate records and build the graph that answers this question. The [0.4.0 runtime](A-00002-runtime.md "A-00002") declared these rules in Python. The [runtime design](../design/DS-00004-ontology-runtime.md "DS-00004") explains how to migrate them and test compatibility.
 
 ## What the CLI enforces
 
@@ -28,7 +28,7 @@ For example, `orders` binds to Plan Steps and preserves order. `depends_on` bind
 
 ## Read the graph
 
-Solid arrows show relationships implemented in 0.4.0. Dotted arrows show the agreed 0.5.0 additions. Follow each arrow from the record that stores the fact. Only the Design and Feature association requires both records to carry links.
+Solid arrows show relationships implemented in 0.4.0. Dotted arrows show relationships introduced in 0.5.0. Follow each arrow from the record that stores the fact. Only the Design and Feature association requires both records to carry links.
 
 ```mermaid
 flowchart LR
@@ -63,7 +63,8 @@ Read all records from the same commit, staged tree or worktree. Identify the rev
 | Implemented, register v2 and later | Feature (`F`), Design (`DS`) | Outcome and acceptance, solution for one or more Features |
 | Implemented, register v3 and later | Roadmap (`R`), Milestone (`M`) | Outcome priorities, delivery scope and completion |
 | Implemented for 0.5.0, register v4 | Plan (`P`), Task (`TK`) | Preferred order and rationale, verifiable action and handoff |
-| Candidate, no assigned version | Guide, Scenario, Verification, Review, Experiment | Independently maintained knowledge described below |
+| Proposed for 0.6.0, still a candidate | Guide | A procedure that needs independent review and retirement |
+| Candidate, no assigned version | Scenario, Verification, Review, Experiment | Independently maintained knowledge described below |
 
 The register version determines which types can be used. A v4 project may have no Roadmaps, Milestones or Plans. Existing `records/` registers retain their history. No candidate reserves an ID, directory or lifecycle.
 
@@ -101,6 +102,8 @@ The generated index and current planning summaries are views. The next action is
 
 ## Candidates and existing documents
 
+The [discovery architecture](A-00005-knowledge-discovery.md "A-00005") distinguishes three claims. A search hit locates text. A backlink shows a citation or an incoming relationship. Only a Guide's authored list can assert that it documents a Feature. The [query design](../design/DS-00005-discovery-queries.md "DS-00005") works with existing registers. The [Guide design](../design/DS-00006-guide-lifecycle.md "DS-00006") proposes a new opt-in. The current package leaves Guide disabled.
+
 Use the [record and view decision](../decisions/D-00002-records-and-views.md "D-00002") before promoting any of these concepts. The relationships below are hypotheses for testing against real projects. Today each document can stay at its existing path.
 
 | Candidate | Proposed relationship | When independent identity would help |
@@ -130,6 +133,6 @@ flowchart LR
 
 ## Try to disprove the model
 
-1. **Trace this repository.** The [0.5.0 Milestone](../milestones/M-00003-0-5-execution.md "M-00003") includes the [handoff Feature](../features/F-00017/F-00017-execution-handoff.md "F-00017"). Its [standalone Design](../design/DS-00003-plan-task-handoff.md "DS-00003") links back. The [Product Roadmap](../roadmaps/R-00001-product.md "R-00001") describes this outcome in Next without a leading Milestone link. The matching prose gives readers context but creates no membership for a Roadmap count.
+1. **Trace this repository.** The [0.5.0 Milestone](../milestones/M-00003-0-5-execution.md "M-00003") includes the [handoff Feature](../features/F-00017/F-00017-execution-handoff.md "F-00017"). Its [standalone Design](../design/DS-00003-plan-task-handoff.md "DS-00003") links back. The [Product roadmap](../roadmaps/R-00001-product.md "R-00001") now leads its first outcome with the [discovery Milestone](../milestones/M-00005-0-6-discovery.md "M-00005"). Only that scope contributes to the current plan count. The completed handoff remains available through its own Milestone.
 2. **Move a step.** In the Design’s worked example, the heading check sits outside both Plans. Move the tutorial to the end of the export Plan. Its dependency survives the move. Cancel the heading check and the tutorial stays blocked. A report that recommends the tutorial has confused preference with eligibility.
 3. **Change a build.** Keep the same Scenario and qualify a second build. A pass for the first build says nothing about the second. Reusing a Scenario should never copy a verdict.

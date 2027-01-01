@@ -28,3 +28,8 @@ The [product vision](../../vision.md) sets this outcome for 0.6.0. The [record a
 ## Boundaries
 
 Keep results local and reproducible. Leave semantic ranking, agent context assembly, change impact analysis and visualization for later. No automatic conversion of existing runbooks, package release or publication workflow changes are in scope.
+
+## Designs
+
+- [Search and backlinks in a single checkout](../../design/DS-00005-discovery-queries.md "DS-00005")
+- [Guide lifecycle and register opt-in](../../design/DS-00006-guide-lifecycle.md "DS-00006")
