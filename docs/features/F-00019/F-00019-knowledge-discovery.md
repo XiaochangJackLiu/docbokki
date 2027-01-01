@@ -3,11 +3,30 @@ schema: 3
 uid: F-00019
 type: feature
 slug: knowledge-discovery
-state: active
+state: delivered
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/21
-evidence: []
+evidence:
+- stage: delivery
+  commit: 0192aab0bd0fa5d2bd4dda55b5fde5af86dbcf113342dad62650040b23dc9685
+  path: src/docbokki/discovery.py
+- stage: acceptance
+  commit: 25c6b2b2a196882192833971e8c1ff61b9f18f10f00a29c469fef437569a867c
+  path: tests/run.sh
+  command: sh tests/run.sh
+- stage: acceptance
+  commit: 0192aab0bd0fa5d2bd4dda55b5fde5af86dbcf113342dad62650040b23dc9685
+  path: tests/native_ci.py
+  command: uv run --locked python tests/native_ci.py darwin
+- stage: acceptance
+  commit: 0192aab0bd0fa5d2bd4dda55b5fde5af86dbcf113342dad62650040b23dc9685
+  path: tests/guides.py
+  command: uv run --locked python tests/guides.py
+- stage: acceptance
+  commit: 0192aab0bd0fa5d2bd4dda55b5fde5af86dbcf113342dad62650040b23dc9685
+  path: tests/discovery.py
+  command: uv run --locked python tests/discovery.py
 ---
 
 # Find a procedure and trace it to its Features
@@ -33,3 +52,25 @@ Keep results local and reproducible. Leave semantic ranking, agent context assem
 
 - [Search and backlinks in a single checkout](../../design/DS-00005-discovery-queries.md "DS-00005")
 - [Guide lifecycle and register opt-in](../../design/DS-00006-guide-lifecycle.md "DS-00006")
+
+## Verification notes
+
+### Delivery 1
+
+The development CLI searches formal records and tracked Markdown, reports direct backlinks with source lines and distinguishes citations from relationships in the bundled ontology. Guide review and retirement require explicit register v5 opt-in. The README and skill demonstrate discovery on the existing v3 register.
+
+### Acceptance 2
+
+The macOS regression suite passed for the initial implementation, including search, backlinks, Guide review, upgrade rollback, modified ontology bounds, real Git hooks and historical approvals. Later checks below cover the Guide namespace refinement.
+
+### Acceptance 3
+
+The installed wheel and source distribution both passed on macOS. Each restored the same Guide state and citation results in a fresh clone. Plan order, Task prerequisites and ownership resolved to the correct source lines.
+
+### Acceptance 4
+
+The v2, v3 and v4 upgrade checks passed. An ordinary Guide-like title stayed readable before opt-in and blocked an ambiguous upgrade. After upgrade, v5 reserved Guide IDs before the first allocation. Reopening required a fresh review. Retirement preserved the accepted Feature bytes and Milestone count.
+
+### Acceptance 5
+
+Search ordering, Unicode, private-file exclusion, symlink ancestors, changed inputs, staged conflicts and citation grouping passed. In two additional clean clones of this repository, search found TestPyPI at release-runbook.md line 72. Backlinks for both release Features cited lines 3 and 63. Looking up the runbook found both release notes and the product vision. Terminal and JSON output agreed across clones and register files and Git index bytes were unchanged.
