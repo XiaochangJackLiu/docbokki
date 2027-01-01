@@ -11,7 +11,7 @@ evidence: []
 
 # Explain a Feature change with cited context
 
-An agent about to change how a paused Task resumes needs to know which requirements apply, who reviewed them and what was tested. Today it can follow several links and piece the answer together. Give it a read-only starting point with sources a maintainer can check.
+An agent about to change how a paused Task resumes needs to know which requirements apply, which revisions received approval and what was tested. Today it can follow several links and piece the answer together. Give it a read-only starting point with sources a maintainer can check.
 
 Start with the [handoff Feature](../F-00017/F-00017-execution-handoff.md "F-00017") in this repository. Follow the handoff Design to the decision about execution. Keep the proposal status of that decision visible. Find the verification command for the handoff without running it. The [product vision](../../vision.md) puts this question before impact analysis and visualization.
 
