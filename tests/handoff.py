@@ -124,6 +124,13 @@ def handoff(tmp, cli):
     cmd("state", first, "draft")
     cmd("edit", first, "--title", "A", error="commit the reopened")
     commit("Reopen")
+    # Restore the old receipt with its matching index to isolate review lineage.
+    files = ["--", "docs/index.md", plan_path.relative_to(repo).as_posix()]
+    run(repo, "git", "restore", "--source=HEAD^", "--staged", "--worktree", *files)
+    cmd("check", error="reopened Plan")
+    run(repo, "git", "restore", "--source=HEAD", "--worktree", *files)
+    cmd("check", "--staged", error="reopened Plan")
+    run(repo, "git", "restore", "--staged", *files)
     cmd("state", first, "active", "--reviewed", candidate, error="reopened Plan")
     draft = view("show", first)["text"]
     prefix, steps = draft.split("## Steps\n\n")
