@@ -15,7 +15,7 @@ The 0.5.0 CLI uses the [ontology resource](../ontology/docbokki.yaml) to validat
 
 ## What the CLI enforces
 
-The installed package supplies one versioned ontology. Each register selects its supported types and relationships. Register v4 enables Plans and Tasks. A project cannot enable a candidate type by changing a file in its checkout.
+The installed package supplies one versioned ontology. Each register selects its supported types and relationships. Register v4 enables Plans and Tasks. The 0.6 development CLI adds Guides in v5. A project cannot enable a candidate type by changing a file in its checkout.
 
 | Declared in the ontology | Evaluated by Python |
 | --- | --- |
@@ -28,7 +28,7 @@ For example, `orders` binds to Plan Steps and preserves order. `depends_on` bind
 
 ## Read the graph
 
-Solid arrows show relationships implemented in 0.4.0. Dotted arrows show relationships introduced in 0.5.0. Follow each arrow from the record that stores the fact. Only the Design and Feature association requires both records to carry links.
+Solid arrows show relationships implemented in 0.4.0. Dotted arrows show 0.5.0 execution relationships. The heavy arrow shows the 0.6 Guide relationship. Follow each arrow from the record that stores the fact. Only the Design and Feature association requires both records to carry links.
 
 ```mermaid
 flowchart LR
@@ -47,6 +47,7 @@ flowchart LR
     TK -. depends on .-> T2[Another Task]
     TK -. records .-> AT[Attempt]
     AT -. tests .-> C
+    G[Guide] ==>|documents| F
 ```
 
 The three reference arrows are examples. Architecture, Decision and Term can be cited throughout the graph. A reference can explain a constraint, give a reason or define a word. The validator checks the binding. A reader decides what the cited prose means.
@@ -63,7 +64,7 @@ Read all records from the same commit, staged tree or worktree. Identify the rev
 | Implemented, register v2 and later | Feature (`F`), Design (`DS`) | Outcome and acceptance, solution for one or more Features |
 | Implemented, register v3 and later | Roadmap (`R`), Milestone (`M`) | Outcome priorities, delivery scope and completion |
 | Implemented for 0.5.0, register v4 | Plan (`P`), Task (`TK`) | Preferred order and rationale, verifiable action and handoff |
-| Proposed for 0.6.0, still a candidate | Guide | A procedure that needs independent review and retirement |
+| 0.6 development CLI, register v5 | Guide (`G`) | A procedure that needs independent review and retirement |
 | Candidate, no assigned version | Scenario, Verification, Review, Experiment | Independently maintained knowledge described below |
 
 The register version determines which types can be used. A v4 project may have no Roadmaps, Milestones or Plans. Existing `records/` registers retain their history. No candidate reserves an ID, directory or lifecycle.
@@ -83,6 +84,7 @@ Read each row from left to right. The last column answers the reverse question w
 | Plan `Steps` | Zero or more distinct Tasks in order | A Task can appear in many Plans or none. Order is local to a Plan. |
 | Task `Feature` | Exactly one Feature | A Feature may have any number of Tasks, including none. |
 | Task `Prerequisites` | Zero or more distinct other Tasks | A prerequisite can block many Tasks across Features and Plans. |
+| Guide `Documents` | Zero or more distinct Features | A Feature can have several Guides. Only active Guides are current instructions. |
 | Task `evidence` | Zero or more attempts in recording order | Each attempt belongs to one Task and cites one file at a commit. |
 
 A formal reference uses a readable Markdown label, the target path and the ID as link title. Term links point to `#definition`. Ordinary references may form cycles between records. A self-reference is invalid. Only the Task prerequisite graph must be acyclic. Traverse it across the full register before filtering by Plan or Feature.
@@ -102,13 +104,12 @@ The generated index and current planning summaries are views. The next action is
 
 ## Candidates and existing documents
 
-The [discovery architecture](A-00005-knowledge-discovery.md "A-00005") distinguishes three claims. A search hit locates text. A backlink shows a citation or an incoming relationship. Only a Guide's authored list can assert that it documents a Feature. The [query design](../design/DS-00005-discovery-queries.md "DS-00005") works with existing registers. The [Guide design](../design/DS-00006-guide-lifecycle.md "DS-00006") proposes a new opt-in. The current package leaves Guide disabled.
+The [discovery architecture](A-00005-knowledge-discovery.md "A-00005") distinguishes three claims. A search hit locates text. A backlink shows a citation or an incoming relationship. Only a Guide's authored list can assert that it documents a Feature. The [query design](../design/DS-00005-discovery-queries.md "DS-00005") works with existing registers. The [Guide design](../design/DS-00006-guide-lifecycle.md "DS-00006") defines the opt-in. A Guide can document a Feature without changing its reviewed bytes. The inverse `documented_by` comes from the validated graph.
 
 Use the [record and view decision](../decisions/D-00002-records-and-views.md "D-00002") before promoting any of these concepts. The relationships below are hypotheses for testing against real projects. Today each document can stay at its existing path.
 
 | Candidate | Proposed relationship | When independent identity would help |
 | --- | --- | --- |
-| Guide | Documents zero or more Features | A runbook needs review and retirement while the underlying capabilities remain active. |
 | Scenario | Specifies observable behavior for one or more Features | Several releases reuse the same preconditions, actions and expected result. |
 | Verification | Checks one or more Scenarios or Features against one build or revision | Qualification must distinguish a passing installed baseline from an unverified candidate. Keep results separate from individual Task attempts. |
 | Review | Assesses one or more record revisions and raises findings | A finding needs a disposition and may motivate follow-up Tasks. A report cannot substitute for an approval receipt. |
@@ -116,13 +117,12 @@ Use the [record and view decision](../decisions/D-00002-records-and-views.md "D-
 
 A product vision, policy, phase brief, API contract, schema, tutorial, diagram, script or test report can remain a supporting file. A local link checks that the file exists. It grants no managed state. Keep private worktree notes outside discovery. Leave issue assignment and release publication to their owners.
 
-The following paths illustrate possible uses of the five candidates. Every arrow in this diagram is hypothetical.
+The following paths illustrate possible uses of the four candidates. Every arrow in this diagram is hypothetical.
 
 ```mermaid
 flowchart LR
-    G[Guide] -->|documents| F[Feature]
     V[Verification] -->|checks| S[Scenario]
-    S -->|specifies| F
+    S -->|specifies| F[Feature]
     V -->|qualifies| B[Build]
     RV[Review] -->|assesses| DS[Design revision]
     RV -->|raises| FI[Finding]

@@ -31,6 +31,10 @@ The default register supports five document types. Roadmaps and Milestones requi
 
 Update every client and CI job to 0.5.0 before opting into register v4. Older clients cannot validate that format. In an existing v2 or v3 project, preview with `docbokki init --execution --dry-run` and apply with `docbokki init --execution`. Use `docbokki next --json` to find an open Task whose prerequisites are done. [Walkthrough](https://github.com/XiaochangJackLiu/docbokki/blob/v0.5.0/README.md#hand-off-unfinished-work)
 
+## Find a procedure in the development version
+
+The development CLI adds `docbokki search "offline"` and `docbokki backlinks F-00001` to locate instructions and see incoming links. Both support `--json` and work on existing registers. The 0.5.0 installation above predates these commands. Optional Guides add independent reviews of procedures and require all clients to support register v5.
+
 ## Use the matching Agent Skill
 
 With the CLI on PATH, install the matching skill for Codex from your project root using GitHub CLI.
