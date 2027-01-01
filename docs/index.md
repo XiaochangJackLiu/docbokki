@@ -10,13 +10,15 @@
 ## Milestones
 
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — completed
-- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — active
+- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — completed
+- [M-00005 0.6.0 — Find and trace a procedure](milestones/M-00005-0-6-discovery.md "M-00005") — planned
 
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft
 - [A-00003 Project knowledge and execution](architecture/A-00003-knowledge-and-execution.md "A-00003") — draft
 - [A-00004 Docbokki document ontology](architecture/A-00004-document-ontology.md "A-00004") — draft
+- [A-00005 Discover procedures from a Git checkout](architecture/A-00005-knowledge-discovery.md "A-00005") — draft
 
 ## Features
 

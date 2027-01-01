@@ -3,8 +3,10 @@ schema: 3
 uid: M-00003
 type: milestone
 slug: 0-5-execution
-state: active
-approval: null
+state: completed
+approval:
+  commit: df7c0237327b026b605e0c8e79dd14611470c8197eee456e89e2a783b1ad4fb2
+  blob: 0267abb444bae914dc358807bf0158b1d289792b15a48b7cd96a6a184ac82f9d
 ---
 
 # 0.5.0 — Resume work from a clean checkout

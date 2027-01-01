@@ -5,7 +5,8 @@ type: feature
 slug: knowledge-discovery
 state: planned
 approval: null
-pull_requests: []
+pull_requests:
+- https://github.com/XiaochangJackLiu/docbokki/pull/21
 evidence: []
 ---
 
