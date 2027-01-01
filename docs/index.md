@@ -9,8 +9,8 @@
 
 ## Milestones
 
-- [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — active
-- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — planned
+- [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — completed
+- [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — active
 
 ## Architecture
 
@@ -35,7 +35,7 @@
 - [F-00014 Start CD after a version bump merges](features/F-00014/F-00014-version-bump-cd.md "F-00014") — delivered
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
-- [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — delivered
+- [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — accepted
 - [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — planned
 
 ## Designs

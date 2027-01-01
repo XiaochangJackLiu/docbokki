@@ -3,7 +3,7 @@ schema: 3
 uid: M-00003
 type: milestone
 slug: 0-5-execution
-state: planned
+state: active
 approval: null
 ---
 
