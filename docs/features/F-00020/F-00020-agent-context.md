@@ -3,7 +3,7 @@ schema: 3
 uid: F-00020
 type: feature
 slug: agent-context
-state: planned
+state: active
 approval: null
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/22

@@ -3,7 +3,7 @@ schema: 3
 uid: M-00007
 type: milestone
 slug: 0-7-context
-state: planned
+state: active
 approval: null
 ---
 
