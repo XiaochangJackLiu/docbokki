@@ -3,8 +3,10 @@ schema: 3
 uid: DS-00007
 type: design
 slug: feature-context
-state: draft
-approval: null
+state: active
+approval:
+  commit: 8813444301f1372da4e11c1bda6ac01c546d312c627b3ea4acfc314c9f752bed
+  blob: db7433b535d4f7e54e7a987b0c4829ca7078c2579fe806955547b24ce8b086d0
 ---
 
 # Build a bounded Feature context with citations

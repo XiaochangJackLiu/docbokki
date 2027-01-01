@@ -50,7 +50,7 @@
 - [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
 - [DS-00005 Search and backlinks in a single checkout](design/DS-00005-discovery-queries.md "DS-00005") — active
 - [DS-00006 Guide lifecycle and register opt-in](design/DS-00006-guide-lifecycle.md "DS-00006") — active
-- [DS-00007 Build a bounded Feature context with citations](design/DS-00007-feature-context.md "DS-00007") — draft
+- [DS-00007 Build a bounded Feature context with citations](design/DS-00007-feature-context.md "DS-00007") — active
 
 ## Decisions
 
