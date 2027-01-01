@@ -3,8 +3,10 @@ schema: 3
 uid: DS-00006
 type: design
 slug: guide-lifecycle
-state: draft
-approval: null
+state: active
+approval:
+  commit: 612947b4cbe031be1b1ec089cc7386639bf0129dfbeb03c4897655ce3b4285c9
+  blob: 1f9e92375ba85ff5aa81632189fc643ea22cfe22a5a24a08ddf707a611b030ae
 ---
 
 # Guide lifecycle and register opt-in

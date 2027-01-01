@@ -3,8 +3,10 @@ schema: 3
 uid: DS-00005
 type: design
 slug: discovery-queries
-state: draft
-approval: null
+state: active
+approval:
+  commit: 612947b4cbe031be1b1ec089cc7386639bf0129dfbeb03c4897655ce3b4285c9
+  blob: 6803a37830ff06cd773c07f7139d5a49e45de2f98623d22b40794c8f0e0ba839
 ---
 
 # Search and backlinks in a single checkout

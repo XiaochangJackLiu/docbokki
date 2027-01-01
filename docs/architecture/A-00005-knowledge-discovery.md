@@ -3,8 +3,10 @@ schema: 3
 uid: A-00005
 type: architecture
 slug: knowledge-discovery
-state: draft
-approval: null
+state: active
+approval:
+  commit: 612947b4cbe031be1b1ec089cc7386639bf0129dfbeb03c4897655ce3b4285c9
+  blob: 1f9ed32a0551733c33cd9eb422186b6573c98db4cb093829505913d1ff05b8ca
 ---
 
 # Discover procedures from a Git checkout

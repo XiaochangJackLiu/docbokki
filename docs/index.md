@@ -11,14 +11,14 @@
 
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — completed
 - [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — completed
-- [M-00005 0.6.0 — Find and trace a procedure](milestones/M-00005-0-6-discovery.md "M-00005") — planned
+- [M-00005 0.6.0 — Find and trace a procedure](milestones/M-00005-0-6-discovery.md "M-00005") — active
 
 ## Architecture
 
 - [A-00002 Runtime architecture](architecture/A-00002-runtime.md "A-00002") — draft
 - [A-00003 Project knowledge and execution](architecture/A-00003-knowledge-and-execution.md "A-00003") — draft
 - [A-00004 Docbokki document ontology](architecture/A-00004-document-ontology.md "A-00004") — draft
-- [A-00005 Discover procedures from a Git checkout](architecture/A-00005-knowledge-discovery.md "A-00005") — draft
+- [A-00005 Discover procedures from a Git checkout](architecture/A-00005-knowledge-discovery.md "A-00005") — active
 
 ## Features
 
@@ -38,7 +38,7 @@
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
 - [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — accepted
-- [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — planned
+- [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — active
 
 ## Designs
 
@@ -46,8 +46,8 @@
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
 - [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
 - [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
-- [DS-00005 Search and backlinks in a single checkout](design/DS-00005-discovery-queries.md "DS-00005") — draft
-- [DS-00006 Guide lifecycle and register opt-in](design/DS-00006-guide-lifecycle.md "DS-00006") — draft
+- [DS-00005 Search and backlinks in a single checkout](design/DS-00005-discovery-queries.md "DS-00005") — active
+- [DS-00006 Guide lifecycle and register opt-in](design/DS-00006-guide-lifecycle.md "DS-00006") — active
 
 ## Decisions
 

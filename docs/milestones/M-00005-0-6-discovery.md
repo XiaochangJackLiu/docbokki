@@ -3,7 +3,7 @@ schema: 3
 uid: M-00005
 type: milestone
 slug: 0-6-discovery
-state: planned
+state: active
 approval: null
 ---
 
