@@ -35,6 +35,7 @@ def upgrade(tmp, version):
     cli(repo, "init", "--guides", error="existing docs/")
     cli(repo, "init")
     feature = new(repo, "feature", "Cache")
+    plan = None
     if version > 2:
         cli(repo, "init", "--planning" if version == 3 else "--execution")
         plan = new(repo, "roadmap", "Priorities")
@@ -54,6 +55,15 @@ def upgrade(tmp, version):
     assert before == snapshot(repo)
     collision.unlink()
     commit(repo, "Remove conflicting file")
+    decisions = repo / "docs/decisions"
+    decisions.mkdir(exist_ok=True)
+    misplaced = decisions / "G-00001-notes.md"
+    misplaced.write_text("A supporting page in an existing directory.")
+    before = snapshot(repo)
+    for options in (["--dry-run"], []):
+        cli(repo, "init", "--guides", *options, error=str(misplaced.relative_to(repo)))
+        assert snapshot(repo) == before
+    misplaced.unlink()
     cli(repo, "edit", feature, "--text", "See G-00002 here.")
     cli(repo, "init", "--guides", error="ambiguous guide")
     cli(repo, "edit", feature, "--text", '[Instructions](https://example.org "G-00002")')
@@ -68,24 +78,23 @@ def upgrade(tmp, version):
     before = snapshot(repo)
     assert "version 5" in cli(repo, "init", "--guides", "--dry-run")
     assert before == snapshot(repo)
-    if version == 4:
-        original = Path.replace
+    original = Path.replace
 
-        def fail(path, dest):
-            if path.name == "1":
-                raise OSError("injected failure")
-            return original(path, dest)
+    def fail(path, dest):
+        if path.name == "1":
+            raise OSError("injected failure")
+        return original(path, dest)
 
-        files = project.read_scaffold(repo, Path("docs"))
-        records = read_all(repo, Path("docs"))
-        with patch.object(Path, "replace", fail):
-            try:
-                project.enable_planning(repo, files, records, False, version=5, primary=plan)
-            except OSError as exc:
-                assert "injected failure" in str(exc)
-            else:
-                raise AssertionError("expected rollback")
-        assert not transactions.journal_path(repo).exists() and snapshot(repo) == before
+    files = project.read_scaffold(repo, Path("docs"))
+    records = read_all(repo, Path("docs"))
+    with patch.object(Path, "replace", fail):
+        try:
+            project.enable_planning(repo, files, records, False, version=5, primary=plan)
+        except OSError as exc:
+            assert "injected failure" in str(exc)
+        else:
+            raise AssertionError("expected rollback")
+    assert not transactions.journal_path(repo).exists() and snapshot(repo) == before
     cli(repo, "init", "--guides")
     after = snapshot(repo)
     assert after.keys() == before.keys()
@@ -137,9 +146,21 @@ def lifecycle(tmp):
     first = commit(repo, "Draft procedures")
     cli(repo, "state", uid, "active", "--reviewed", first)
     commit(repo, "Review first")
+    guide_path = next((repo / "docs/guides").glob(f"{uid}-*.md"))
+    index_path = repo / "docs/index.md"
+    stale = guide_path.read_bytes(), index_path.read_bytes()
     cli(repo, "state", uid, "draft")
     cli(repo, "edit", uid, "--title", "Revision", error="commit the reopened")
     commit(repo, "Reopen")
+    draft = guide_path.read_bytes(), index_path.read_bytes()
+    guide_path.write_bytes(stale[0])
+    index_path.write_bytes(stale[1])
+    cli(repo, "check", error="reopened Guide")
+    run(repo, "git", "add", "docs")
+    guide_path.write_bytes(draft[0])
+    index_path.write_bytes(draft[1])
+    cli(repo, "check", "--staged", error="reopened Guide")
+    run(repo, "git", "add", "docs")
     cli(repo, "state", uid, "active", "--reviewed", first, error="reopened Guide")
     cli(repo, "edit", uid, "--title", "Restore cache again")
     cli(repo, "state", uid, "active", "--reviewed", "HEAD", error="differs")

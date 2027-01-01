@@ -432,7 +432,9 @@ def preflight_upgrade(root, tracked, current, version, records):
                             not re.search(pattern, value),
                             f"{location(row, DOCS)}: ambiguous {kind} reference",
                         )
-    for name in sorted(FOLDERS[k] for k in kinds(version) - kinds(current)):
+    # New prefixes reserve names in every formal directory, including existing ones.
+    previous = {FOLDERS[k] for k in kinds(current)}
+    for name in sorted(folders(version)):
         base = DOCS / name
         directory = root / base
         require(
@@ -446,6 +448,8 @@ def preflight_upgrade(root, tracked, current, version, records):
             entries.update(p.name for p in directory.iterdir())
         require(base not in tracked, f"conflict at {base}")
         for entry in sorted(entries):
+            if name in previous and formal_name(entry, current):
+                continue
             label = "execution" if version == 4 else "Guide"
             require(not formal_name(entry, version), f"conflict at {base / entry}: reserved {label} path")
 

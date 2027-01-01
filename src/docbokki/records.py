@@ -299,14 +299,18 @@ def validate_approval(root, record, register):
     ]
     require(ancestors, "approval revision must be an ancestor")
     reviewed = history(root, commit).get(record["uid"])
-    require(
-        reviewed is not None
-        and any(
-            (entry := history(root, tip).get(record["uid"])) and entry.birth == reviewed.birth
-            for tip in ancestors
-        ),
-        "missing reviewed allocation in this lineage",
-    )
+    lineage = [
+        entry
+        for tip in ancestors
+        if (entry := history(root, tip).get(record["uid"])) and reviewed and entry.birth == reviewed.birth
+    ]
+    require(lineage, "missing reviewed allocation in this lineage")
+    if kind in ("plan", "guide"):
+        # Even a byte-identical draft needs a new receipt after a committed reopening.
+        require(
+            all(entry.prior_reviews <= reviewed.prior_reviews for entry in lineage),
+            f"review the reopened {kind.title()} revision",
+        )
     path = location(record, reviewed.register)
     blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
     require(receipt["blob"] == blob, "approval blob does not match the recorded Git revision")
