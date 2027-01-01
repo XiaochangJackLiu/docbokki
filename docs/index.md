@@ -36,6 +36,7 @@
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
 - [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — delivered
+- [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — planned
 
 ## Designs
 
