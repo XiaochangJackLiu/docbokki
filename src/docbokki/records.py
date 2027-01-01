@@ -387,6 +387,9 @@ def parse_args():
     search = cmds.add_parser("search", help="find text in records and tracked Markdown pages")
     search.add_argument("query")
     search.add_argument("--json", action="store_true")
+    backlinks = cmds.add_parser("backlinks", help="show incoming links to a record ID or a Markdown path")
+    backlinks.add_argument("target", metavar="ID_OR_PATH")
+    backlinks.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -689,7 +692,7 @@ def main():
             initialize(root, args.dry_run, read_all, args.planning, args.execution)
             return
         staged = args.action == "check" and args.staged
-        querying = args.action == "search"
+        querying = args.action in ("search", "backlinks")
         if staged or querying:
             require(
                 not journal_path(root).exists(), "finish the pending record transaction before committing"

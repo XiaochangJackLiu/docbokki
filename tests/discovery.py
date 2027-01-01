@@ -29,6 +29,21 @@ def discovery(tmp, cli):
     page = docs / "publish.md"
     page.write_text("---\nprivate: frontonly\n---\n# TestPyPI\n\nCafe\u0301\n", encoding="utf-8")
     (docs / "a.md").write_text("# Example\n\n~~~sh\nTestPyPI\n~~~\n")
+    link = f'[Wheel]({doc.relative_to(docs).as_posix()} "F-00001")'
+    page.write_bytes(
+        page.read_bytes() + ("See also\n" + link + " and " + link + "\n\n[Example](a.md#note)\n").encode()
+    )
+    (docs / "links.md").write_text(
+        f"~~~md\n{link}\n~~~\n\n"
+        + "`"
+        + link
+        + "`\n\n!"
+        + link
+        + "\n\n"
+        + link.replace('F-00001"', 'F-99999"')
+        + "\n\n"
+        "[escape](%2e%2e/docs/publish.md)\n[web](https://example.com/publish.md)\n"
+    )
     (docs / ".hidden.md").write_text("TestPyPI\n")
     (docs / "bad.md").write_bytes(b"\xff")
     (docs / "gone.md").write_text("TestPyPI")
@@ -58,6 +73,16 @@ def discovery(tmp, cli):
     run(tmp, "git", "clone", "-q", "--no-local", repo, clone)
     assert json.loads(run(clone, cli, "search", "testpypi", "--json")) == result
     assert run(clone, cli, "search", "testpypi") == cmd("search", "testpypi")
+    inbound = view("backlinks", feature)
+    assert inbound == view("backlinks", doc.relative_to(repo).as_posix())
+    assert inbound == json.loads(run(clone, cli, "backlinks", feature, "--json"))
+    assert len(inbound["results"]) == 1, inbound
+    row = inbound["results"][0]
+    assert (row["relation"], row["line"], row["occurrences"]) == ("citation", 8, 2), row
+    assert inbound["warnings"][-1]["code"] == "mismatched_id"
+    assert not view("backlinks", "docs/publish.md")["results"]
+    assert view("backlinks", "docs/a.md")["results"][0]["path"] == "docs/publish.md"
+    cmd("backlinks", "../docs/a.md", error="unknown backlink")
     assert index.read_bytes() == before
     snapshot = Snapshot(repo, Path("docs"))
     (docs / "gone.md").unlink()
@@ -76,6 +101,12 @@ def discovery(tmp, cli):
     doc.write_bytes(b"broken")
     assert not cmd("search", "changed", "--json", error="front matter")
     doc.write_bytes(previous)
+    cmd("init", "--planning")
+    intro = f'For [releases](../{doc.relative_to(docs).as_posix()} "{feature}").'
+    milestone = cmd("new", "milestone", "--title", "One", "--text", intro, "--feature", feature)
+    hits = view("backlinks", feature)["results"]
+    assert [r["relation"] for r in hits if r["id"] == milestone] == ["references", "includes"]
+    print("PASS citations, direct typed relationships, paths, examples and duplicate links")
     print("PASS literal Unicode search, clean clones, scope, warnings, source lines and read-only index")
 
 

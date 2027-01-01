@@ -7,12 +7,39 @@ import subprocess
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
-from .documents import MD, location, require
+from markdown_it import MarkdownIt
+from markdown_it.rules_inline.link import link
+
+from .documents import UID, location, require
 from .git import git, head
+from .ontology import RULES
 from .project import INDEX, scaffold_contents
 
 CHANGED = "checkout changed during discovery, please retry"
+
+
+def located_link(state, silent):
+    # CommonMark reports the block's line range. Keep the opening bracket's
+    # offset too, even when the paragraph or link spans multiple lines.
+    start, first = state.pos, len(state.tokens)
+    matched = link(state, silent)
+    if matched and not silent:
+        opening = next(t for t in state.tokens[first:] if t.type == "link_open")
+        opening.meta["line"] = state.src.count("\n", 0, start)
+    return matched
+
+
+PARSER = MarkdownIt("commonmark")
+PARSER.inline.ruler.at("link", located_link)
+RELATION_NAMES = {rule["binding"]: name for name, rule in RULES["relations"].items() if "binding" in rule}
+SECTIONS = {
+    ("milestone", "Scope"): "scope_members",
+    ("plan", "Steps"): "steps",
+    ("task", "Feature"): "owning_feature",
+    ("task", "Prerequisites"): "prerequisites",
+}
 
 
 def tracked_files(root, register):
@@ -142,7 +169,7 @@ class Page:
         self.start = 0
         if self.lines[0] == "---" and "---" in self.lines[1:]:
             self.start = self.lines.index("---", 1) + 1
-        self.tokens = MD.parse("\n".join(self.lines[self.start :]))
+        self.tokens = PARSER.parse("\n".join(self.lines[self.start :]))
         self.title = Path(self.path).name
         self.title_line = self.start
         for i, token in enumerate(self.tokens):
@@ -181,13 +208,95 @@ def search(pages, query):
     return dict(query=query, results=sum(groups.values(), []))
 
 
+def links(page):
+    section = None
+    for i, token in enumerate(page.tokens):
+        if token.type == "heading_open" and token.level == 0:
+            section = page.tokens[i + 1].content if token.tag == "h2" else None
+        if token.type != "inline":
+            continue
+        for pos, child in enumerate(token.children):
+            if child.type == "link_open" and "line" in child.meta:
+                yield child, page.start + token.map[0] + child.meta["line"], section, pos == 0
+
+
+def destination(source, href):
+    try:
+        url = urlsplit(href)
+        path = unquote(url.path, errors="strict")
+    except ValueError:
+        return None
+    if url.scheme or url.netloc or not path or path.startswith("/") or "\\" in path:
+        return None
+    parts = source.split("/")[:-1]
+    for part in path.split("/"):
+        if part == "..":
+            if len(parts) == 1:
+                return None
+            parts.pop()
+        elif part not in ("", "."):
+            parts.append(part)
+    return "/".join(parts)
+
+
+def relation(graph, page, target, section, first):
+    if not page.record:
+        return "citation"
+    uid, kind = page.record["uid"], page.record["type"]
+    if target not in graph.records:
+        return RELATION_NAMES["local_links"]
+    if target not in graph.targets("bound_links", uid):
+        return None
+    binding = SECTIONS.get((kind, section))
+    if kind == "design":
+        binding = "design_feature_links"
+    if binding and target in graph.targets(binding, uid):
+        return RELATION_NAMES[binding]
+    if kind == "roadmap" and first:
+        for outcome in graph.targets("roadmap_outcomes", uid):
+            if outcome[1] == section and target in graph.targets("leading_milestone", outcome):
+                return RELATION_NAMES["leading_milestone"]
+    return RELATION_NAMES["bound_links"]
+
+
+def backlinks(pages, graph, target, warnings):
+    if target in pages:
+        target = pages[target].record.get("uid", target)
+    require(target in graph.records or target in pages, f"unknown backlink target {clean(target)}")
+    rows = {}
+    for name, page in pages.items():
+        for token, line, section, first in links(page):
+            path = destination(name, token.attrGet("href"))
+            if path not in pages:
+                continue
+            actual = pages[path].record.get("uid", path)
+            title = token.attrGet("title") or ""
+            if UID.fullmatch(title) and title != actual:
+                warnings.append(dict(code="mismatched_id", path=name, line=line + 1))
+                continue
+            if actual != target:
+                continue
+            kind = relation(graph, page, target, section, first)
+            if not kind:
+                continue
+            key = name, kind
+            if key not in rows:
+                rows[key] = page.row(line, relation=kind, occurrences=0)
+            rows[key]["occurrences"] += 1
+    results = sorted(rows.values(), key=lambda r: (r["path"], r["line"], r["relation"]))
+    return dict(target=target, results=results)
+
+
 def clean(value):
     return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in value)
 
 
 def display(snapshot, graph, args):
     pages = snapshot.pages(graph.records)
-    result = search(pages, args.query)
+    if args.action == "search":
+        result = search(pages, args.query)
+    else:
+        result = backlinks(pages, graph, args.target, snapshot.warnings)
     result.update(snapshot.finish())
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -202,5 +311,6 @@ def display(snapshot, graph, args):
         print("No results.")
     for row in result["results"]:
         source = f"{row['id']} {row['state']}" if row["id"] else "page"
-        print(clean(f"{row['path']}:{row['line']} [{source}] {row['title']} ({row['match']})"))
+        detail = row["match"] if "match" in row else f"{row['relation']} x{row['occurrences']}"
+        print(clean(f"{row['path']}:{row['line']} [{source}] {row['title']} ({detail})"))
         print(clean("  " + row["excerpt"]))
