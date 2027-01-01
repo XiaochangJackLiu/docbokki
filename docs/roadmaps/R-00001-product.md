@@ -3,8 +3,10 @@ schema: 3
 uid: R-00001
 type: roadmap
 slug: product
-state: draft
-approval: null
+state: active
+approval:
+  commit: 9ad428ec6c8f4fad6a888011769d98fe6444d697ba1d36425d326c10681f52e9
+  blob: 49fb2cc76f5919f755268271d360ef5ff405e733a2fce1bb198531d8f1f38ae2
 ---
 
 # Product
