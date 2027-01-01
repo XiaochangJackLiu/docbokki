@@ -36,4 +36,7 @@ default = true
 [tool.coverage.run]
 branch = true
 patch = ["subprocess"]
-source = ["src/docbokki", "scripts"]
+source = [
+    "src/docbokki",
+    "scripts",
+]
