@@ -118,6 +118,15 @@ class Selection(unittest.TestCase):
                     self.assertIn("command:", page.lines[row["command_line"] - 1])
                 self.assertEqual(context.render(F, rows, META)[0].count(b"echo test"), 2)
 
+    def test_recorded_command_preserves_controls_only_in_json(self):
+        command = "echo \x1b[31mred\x1b[0m"
+        entry = dict(stage="acceptance", path="test", commit="a" * 40, note="Passed", command=command)
+        pages, graph = fixture(record(F, evidence=[entry]))
+        human, machine = context.render(F, context.collect(pages, graph, F, []), META)
+        self.assertEqual(json.loads(machine)["results"][-1]["command"], command)
+        self.assertIn(b"echo \\x1b[31mred\\x1b[0m", human)
+        self.assertNotIn(b"\x1b", human)
+
     def test_commands_are_full_or_omitted(self):
         for size in [1024, 1025]:
             command = "é" * 512 + ("x" if size > 1024 else "")
@@ -169,6 +178,8 @@ class Limits(unittest.TestCase):
         for n in reversed(range(11)):
             rows.append(dict(self.root, category="decision", id=f"D-{n + 1:05d}"))
             warnings.append(dict(path="docs/page.md", code="mismatched_id", line=n + 1))
+        _, full = context.render(F, rows[:11], dict(META, warnings=warnings[:10]))
+        self.assertFalse(json.loads(full)["omitted"])
         human, machine = context.render(F, rows, dict(META, warnings=warnings))
         data = json.loads(machine)
         self.assertEqual(data["omitted"], {"decision": 1, "warnings": 1})
