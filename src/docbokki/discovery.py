@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline.link import link
 
-from .documents import UID, location, require
+from .documents import location, require, typed_title
 from .git import git, head
 from .ontology import RULES
 from .project import INDEX, scaffold_contents
@@ -272,7 +272,7 @@ def backlinks(pages, graph, target, warnings):
                 continue
             actual = pages[path].record.get("uid", path)
             title = token.attrGet("title") or ""
-            if UID.fullmatch(title) and title != actual:
+            if typed_title(title, graph.enabled) and title != actual:
                 warnings.append(dict(code="mismatched_id", path=name, line=line + 1))
                 continue
             if actual != target:

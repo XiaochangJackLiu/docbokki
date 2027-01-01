@@ -350,7 +350,8 @@ def validate_branch_links(root, view, tip=None):
             record.get("uid") == uid and record.get("type") == kind_of(uid),
             f"{uid}: inconsistent committed identity",
         )
-        for target in record.get("links", []):
-            require(target in view, f"{uid}: unresolved branch-local link to {target}")
         if record.get("schema") == 3:
-            validate_references(record, index, local_file, view[uid].register)
+            validate_references(record, index, local_file, view[uid].register, view.version)
+        else:
+            for target in record.get("links", []):
+                require(target in view, f"{uid}: unresolved branch-local link to {target}")

@@ -259,15 +259,22 @@ def add_reference(source, target, *, bullet="-"):
     source["links"] = document_ids(source)
 
 
-def validate_references(record, index, check_local_file, register=LEGACY):
+def typed_title(title, enabled):
+    # Pre-v5 link titles beginning with G- were ordinary Markdown.
+    return bool(UID.fullmatch(title)) and (kind_of(title) != "guide" or "guide" in enabled)
+
+
+def validate_references(record, index, check_local_file, register, version):
     for text in body_fields(record):
         links, plain = references(text)
-        validate_links(record, index, links, plain, check_local_file, register)
+        validate_links(record, index, links, plain, check_local_file, register, version)
 
 
-def validate_links(record, index, links, plain, check_local_file, register):
+def validate_links(record, index, links, plain, check_local_file, register, version):
     # Reserve planning IDs only in registers that use their namespaces.
     enabled = kinds(2) | {kind_of(uid) for uid in index}
+    if "guide" in kinds(version):
+        enabled.add("guide")
     if record["type"] == "roadmap":
         enabled.add("milestone")
     bare_id = re.compile(rf"(?<![A-Za-z0-9]){id_pattern(enabled)}[0-9]{{5}}(?![A-Za-z0-9])")
@@ -280,7 +287,7 @@ def validate_links(record, index, links, plain, check_local_file, register):
             all(match == link.target for match in bare_id.findall(link.label)),
             "link label and stable target ID disagree",
         )
-        if UID.fullmatch(link.target):
+        if typed_title(link.target, enabled):
             require(
                 link.target in index and link.target != record["uid"],
                 f"unknown or self target {link.target}",

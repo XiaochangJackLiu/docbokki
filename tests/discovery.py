@@ -49,6 +49,8 @@ def discovery(tmp, cli):
     (docs / "gone.md").write_text("TestPyPI")
     if os.name != "nt":
         (docs / "external.md").symlink_to(page)
+        (docs / "nested").mkdir()
+        (docs / "nested/note.md").write_text("Original")
     run(repo, "git", "add", "docs")
     run(repo, "git", "commit", "-qm", "Initial register")
     (docs / "personal.md").write_text("TestPyPI")
@@ -92,6 +94,12 @@ def discovery(tmp, cli):
         assert "retry" in str(exc)
     else:
         raise AssertionError("mixed snapshots")
+    if os.name != "nt":
+        outside = tmp / "outside"
+        (docs / "nested").rename(outside)
+        (outside / "note.md").write_text("Hidden outside")
+        (docs / "nested").symlink_to(outside, target_is_directory=True)
+        assert not view("search", "Hidden outside")["results"]
     page.write_bytes(b"# Amended\n\nchanged\x1b[31m\n")
     changed = view("search", "changed")
     assert changed["dirty"] and changed["results"][0]["line"] == 3
@@ -100,7 +108,11 @@ def discovery(tmp, cli):
     previous = doc.read_bytes()
     doc.write_bytes(b"broken")
     assert not cmd("search", "changed", "--json", error="front matter")
+    run(repo, "git", "add", doc)
     doc.write_bytes(previous)
+    cmd("check", "--staged", error="front matter")
+    assert view("search", feature)["results"][0]["id"] == feature
+    run(repo, "git", "add", doc)
     cmd("init", "--planning")
     intro = f'For [releases](../{doc.relative_to(docs).as_posix()} "{feature}").'
     milestone = cmd("new", "milestone", "--title", "One", "--text", intro, "--feature", feature)

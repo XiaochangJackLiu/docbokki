@@ -98,6 +98,15 @@ def handoff(tmp, cli):
     assert view("next")["paused"] == [heading]
     assert view("task", rows)["plan_ids"] == [first, second]
     assert view("task", heading)["dependent_ids"] == [tutorial]
+    for target, relation, sources in [
+        (heading, "depends_on", [tutorial]),
+        (rows, "orders", [first, second]),
+        (export, "contributes_to", [heading, rows]),
+    ]:
+        hits = view("backlinks", target)["results"]
+        assert [(hit["id"], hit["relation"]) for hit in hits] == [(uid, relation) for uid in sources]
+        for hit in hits:
+            assert target in (repo / hit["path"]).read_text().splitlines()[hit["line"] - 1]
     assert "Fix the header" in cmd("task", heading) and "failed" in cmd("plan", first)
     cmd("state", heading, "canceled", "--reason", "Unavailable", here=clone)
     assert "Unavailable" in view("next", "--plan", first, here=clone)["blocked"][0]["reason"]

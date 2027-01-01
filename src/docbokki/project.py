@@ -424,7 +424,10 @@ def preflight_upgrade(root, tracked, current, version, records):
                 links, plain = references(text)
                 for kind in kinds(5) - kinds(current):
                     pattern = rf"(?<![A-Za-z0-9]){PREFIX[kind]}-[0-9]{{5}}(?![A-Za-z0-9])"
-                    for value in [*plain, *(unquote(link.href) for link in links)]:
+                    for value in [
+                        *plain,
+                        *(part for link in links for part in (link.label, link.target, unquote(link.href))),
+                    ]:
                         require(
                             not re.search(pattern, value),
                             f"{location(row, DOCS)}: ambiguous {kind} reference",

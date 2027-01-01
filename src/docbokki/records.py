@@ -141,7 +141,7 @@ def read_all(root, register, read_file=Path.read_bytes):
                     )
                 index[uid] = record
     for record in index.values():
-        validate(root, record, index, register)
+        validate(root, record, index, register, version)
     return index
 
 
@@ -206,7 +206,7 @@ def validate_legacy_source(root, record, source):
     )
 
 
-def validate(root, record, index, register, *, staged_file=None):
+def validate(root, record, index, register, version, *, staged_file=None):
     kind = record["type"]
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
     if kind == "feature":
@@ -248,7 +248,7 @@ def validate(root, record, index, register, *, staged_file=None):
         roadmap.sections(record["text"])
     if kind == "milestone":
         milestone.parse(record)
-    validate_references(record, index, staged_file or local_file, register)
+    validate_references(record, index, staged_file or local_file, register, version)
     state = record["state"]
     require(isinstance(state, str) and state in STATES[kind], "invalid state")
     validate_approval(root, record, register)
@@ -655,7 +655,7 @@ def renumber(root, uid, index, ours, incoming, register, primary, version):
     index[new] = replacement
     Graph(index, version, primary)
     for ref in index.values():
-        validate(root, ref, index, register)
+        validate(root, ref, index, register, version)
     if (root / register / CONFIG).exists():
         path = register / INDEX
         changes[path] = ((root / path).read_bytes(), render_index(index, register, primary))
@@ -861,7 +861,13 @@ def main():
             record = index[args.uid]
             if args.action == "show":
                 if args.json:
-                    print(json.dumps(record, indent=2, ensure_ascii=False))
+                    print(
+                        json.dumps(
+                            dict(record, links=graph.targets("bound_links", args.uid)),
+                            indent=2,
+                            ensure_ascii=False,
+                        )
+                    )
                 else:
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
@@ -902,7 +908,7 @@ def main():
         changes = {}
         for uid in changed:
             updated_record = index[uid]
-            validate(root, updated_record, index, register)
+            validate(root, updated_record, index, register, format_version)
             for parent in parents:
                 if uid in parent:
                     preserve_approval(
@@ -915,7 +921,7 @@ def main():
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:
-                    validate(root, other, index, register)
+                    validate(root, other, index, register, format_version)
         publish(root, register, scaffold, index, changes, primary)
         print(record["uid"])
 

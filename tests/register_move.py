@@ -1,5 +1,6 @@
 """Exercise the one-time self-hosted move and its failure boundaries against real history."""
 
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -42,6 +43,10 @@ def test(tmp):
     run(repo, "git", "add", "docs", ".gitattributes")
     run(repo, "git", "commit", "-qm", "Keep an ordinary guide")
     saved = other.read_bytes()
+    result = json.loads(run(repo, "docbokki", "search", "F-00001", "--json"))
+    assert result["results"][0]["path"].startswith("records/features/F-00001/")
+    assert not json.loads(run(repo, "docbokki", "search", "Independent user", "--json"))["results"]
+    run(repo, "docbokki", "init", "--guides", error="existing docs/")
     # Move just managed files into existing docs without touching the unrelated guide.
     records = move(repo)
     assert len(records) == 11

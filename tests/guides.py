@@ -56,6 +56,11 @@ def upgrade(tmp, version):
     commit(repo, "Remove conflicting file")
     cli(repo, "edit", feature, "--text", "See G-00002 here.")
     cli(repo, "init", "--guides", error="ambiguous guide")
+    cli(repo, "edit", feature, "--text", '[Instructions](https://example.org "G-00002")')
+    commit(repo, "Ordinary link title")
+    assert not json.loads(cli(repo, "show", feature, "--json"))["links"]
+    cli(repo, "check", "--staged")
+    cli(repo, "init", "--guides", "--dry-run", error="ambiguous guide")
     cli(repo, "edit", feature, "--text", "Read the instructions.")
     run(repo, "git", "add", "docs")
     cli(repo, "init", "--guides", error="unstage")
@@ -91,6 +96,7 @@ def upgrade(tmp, version):
         cli(repo, "init", option)
     assert after == snapshot(repo)
     commit(repo, "Enable Guides")
+    cli(repo, "edit", feature, "--text", "See G-00002 here.", error="link the document")
     if version == 2:
         other = tmp / "parallel"
         run(tmp, "git", "clone", "-q", "--no-local", repo, other)
