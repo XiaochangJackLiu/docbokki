@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- [Find a procedure](README.md#find-a-procedure) with `docbokki search` and trace direct citations and formal relationships with `docbokki backlinks`. Both offer terminal and JSON results with paths and source lines. Existing registers can use both without an upgrade.
+- Maintain procedures as Guides when they need independent review. Only active Guides are current instructions. Draft and retired Guides remain visible with their state.
+- Guide creation requires an explicit upgrade to register v5. Update every client and CI job before running `docbokki init --guides --dry-run` and then `docbokki init --guides` on an existing v2, v3 or v4 project. Older clients including 0.5.0 cannot validate v5. Ordinary runbooks keep their paths.
+
 ## 0.5.0
 
 [Hand off unfinished work](README.md#hand-off-unfinished-work) to a teammate or coding agent from a clean Git checkout. Plans and Tasks bring the total to nine document types.

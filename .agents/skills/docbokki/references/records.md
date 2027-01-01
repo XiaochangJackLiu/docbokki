@@ -95,6 +95,20 @@ docbokki state TK-00001 done
 
 Use `--command` instead of `--procedure` for a command you ran. Record failures with `--verdict failed`. Docbokki never executes evidence commands. Edit the action, check or prerequisites only while open or paused. Such edits invalidate previous observations and retain the history in `evidence`. The managed `invalidated_attempts` count marks the stale prefix. Only the latest applicable passing check counts. Done and canceled Tasks stay closed. Start a follow-up Task for further work. Feature acceptance, Milestone completion and publication remain separate decisions.
 
+## Discovery
+
+With a discovery-capable CLI, search from the target checkout. For example, in docbokki use `uv run --locked docbokki search TestPyPI --json`. Inspect `results`, `revision`, `dirty` and `warnings`. Literal matching ignores case and normalizes Unicode. Each file contributes its best hit, ranked by exact ID, title, then body. Code examples are searchable. Link extraction skips code examples. The current worktree supplies formal records and Git-tracked Markdown under the selected register. Private untracked pages, generated indexes, hidden paths and symlinks stay outside discovery.
+
+Trace direct incoming links with `docbokki backlinks F-00013 --json` or `docbokki backlinks docs/features/F-00013/release-runbook.md --json`. Use the target project's IDs and paths elsewhere. Cite each source path and one-based line. Repeated links share an occurrence count. A supporting page has a path and no formal ID or review state. A citation cannot establish membership, approval or dependency. Report an empty result separately from an unreadable page or a failed register check.
+
+## Guides
+
+Use ordinary Markdown until a shared procedure needs its own review history. Guide IDs start at `G-00001` under `docs/guides/`. Only opt in with project approval after every checkout and CI job supports v5. The 0.5.0 client cannot read v5. Preview with `docbokki init --guides --dry-run` on a v2, v3 or v4 register. Resolve conflicts before running `docbokki init --guides`. Commit the updated settings and scoped LF rules together. Legacy registers can use discovery without upgrading.
+
+Write the audience and purpose in the introduction, then nonempty `## Prerequisites`, `## Procedure` and `## Verification` sections. Run `docbokki new guide --title "Verify CSV exports" --body-file verify.md --feature F-00001`. Repeat `--feature` as needed or supply the final `## Documents` flat list of bound Feature links in the file. Omit both to start with empty membership. Use `link GUIDE_ID FEATURE_ID` to add a member to a draft. Use `edit --body-file` with the complete body for removals. Only that final list defines the `documents` relation. A Guide never changes Feature acceptance.
+
+Commit and review the draft before `state GUIDE_ID active --reviewed REV`. Commit the receipt. To revise, reopen as draft and commit the reopening before editing. Review the new committed candidate. Retiring an active Guide preserves the last receipt and permanently closes the record.
+
 ## LF checkouts and existing registers
 
 Commit the `docs/.gitattributes` created by `init` with the scaffold. The grouped index is `docs/index.md`. Keep hand-written guides alongside it. It scopes LF checkout to the scaffold and formal filenames. A repository policy already setting `text eol=lf` on these paths is also sufficient.

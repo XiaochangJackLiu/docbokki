@@ -27,7 +27,7 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for a total of [nine document types](#nine-document-types).
+**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for [nine document types](#nine-document-types). The [0.6 preview](#find-a-procedure) adds search, backlinks and an optional tenth type, Guide.
 
 ## Quickstart
 
@@ -124,6 +124,8 @@ After the quickstart, try this prompt.
 
 ### Nine document types
 
+The released 0.5.0 CLI supports the following types.
+
 Choose the document that answers the question your team needs to settle.
 
 | Type | Question it answers | Example from a CSV export |
@@ -149,6 +151,75 @@ See the [record guide](.agents/skills/docbokki/references/records.md) for link s
 - To inspect evidence, run `git show <commit>:<path>` with the pair from the record. The [relocation notes](https://github.com/XiaochangJackLiu/docbokki/blob/500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150/history/README.md), [evidence manifest](https://github.com/XiaochangJackLiu/docbokki/blob/500781f27728e01b48a14a87fc104c786177b238f5a073638005b21a2a5bc150/history/objects.json) and [pre-move register](https://github.com/XiaochangJackLiu/docbokki/tree/50104c0ff657342d48cbfc836140619ffdd2954b6585c2cbd677b92cc996c581/records) preserve this repository’s earlier history.
 
 </details>
+
+## Find a procedure
+
+**0.6 preview.** The examples in this section use a full clone of this branch and its development CLI. The published 0.5.0 package does not include these commands.
+
+Imagine you need to rehearse a release and all you remember is “TestPyPI”. From the root of the docbokki clone, run the following commands.
+
+```sh
+uv run --locked docbokki search TestPyPI
+uv run --locked docbokki backlinks F-00013
+uv run --locked docbokki backlinks docs/features/F-00013/release-runbook.md --json
+```
+
+1. Find **Release a reviewed version** in the search results. Open the [runbook](docs/features/F-00013/release-runbook.md) at the reported line. Its first paragraph links to [release automation](docs/features/F-00013/F-00013-release-automation.md).
+2. The second command starts at that Feature. Look for the runbook marked `citation`. A citation tells you who referred to a Feature. It cannot add a prerequisite or change its acceptance.
+3. The last command starts at the runbook path. Look for the 0.5.0 release note in `results`. Compare `revision`, `dirty` and `warnings` before sharing a result from your checkout.
+
+Search accepts a literal phrase or ID and ignores case. It checks formal records and tracked Markdown pages inside the register, including local edits. Untracked notes, hidden paths, symlinks and the generated index are excluded. Both commands work without upgrading the register.
+
+### Give a procedure its own review history
+
+Keep ordinary instructions in place if you only need to find them. Choose a **Guide** when maintainers need to approve, revise or retire a procedure independently. For example, a team may revise how it checks exported CSV files while the export Feature stays accepted.
+
+<details>
+<summary>Try a Guide in a disposable project with the development CLI</summary>
+
+From the docbokki clone, use a POSIX shell. This example keeps the project separate from the source checkout.
+
+```sh
+uv sync --locked
+cli="$PWD/.venv/bin/docbokki"
+cd "$(mktemp -d)"
+git init
+"$cli" init
+"$cli" new feature --title "Export reports as CSV" --text "Include column headings."
+"$cli" init --guides --dry-run
+"$cli" init --guides
+```
+
+Save the following as `verify.md` in the temporary project.
+
+```md
+For maintainers checking an export before a release.
+
+## Prerequisites
+
+A report containing at least one order.
+
+## Procedure
+
+Export the report as CSV and open the file in a text editor.
+
+## Verification
+
+The first line should be name,total. The next line should contain the first order.
+```
+
+```sh
+"$cli" new guide --title "Verify CSV exports" --body-file verify.md --feature F-00001
+"$cli" backlinks F-00001
+"$cli" show G-00001
+"$cli" check
+```
+
+The Guide appears as a draft with a `documents` link to the Feature. Commit the register and review the Guide before activating that exact revision. The [record reference](.agents/skills/docbokki/references/records.md#guides) explains the lifecycle.
+
+</details>
+
+**Before using Guides in a shared project**, upgrade every CLI, skill and CI job to a version supporting register v5. Version 0.5.0 cannot read v5. In an existing v2, v3 or v4 `docs/` register, preview with `docbokki init --guides --dry-run`, resolve any conflicts, then run `docbokki init --guides` and commit the settings and attributes together. Existing procedures stay in place.
 
 ## Plan a release
 

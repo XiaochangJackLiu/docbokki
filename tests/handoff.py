@@ -52,7 +52,7 @@ def handoff(tmp, cli):
     cmd("init")
     cmd("next", error="init --execution")
     cmd("init", "--execution")
-    cmd("new", "guide", "--title", "Guide", "--text", "No", error="invalid choice")
+    cmd("new", "guide", "--title", "Guide", "--text", "No", error="init --guides")
     export, docs = create("feature", "Export"), create("feature", "Docs")
     artifact = repo / "test.txt"
     artifact.write_bytes(b"data\n")
@@ -98,6 +98,15 @@ def handoff(tmp, cli):
     assert view("next")["paused"] == [heading]
     assert view("task", rows)["plan_ids"] == [first, second]
     assert view("task", heading)["dependent_ids"] == [tutorial]
+    for target, relation, sources in [
+        (heading, "depends_on", [tutorial]),
+        (rows, "orders", [first, second]),
+        (export, "contributes_to", [heading, rows]),
+    ]:
+        hits = view("backlinks", target)["results"]
+        assert [(hit["id"], hit["relation"]) for hit in hits] == [(uid, relation) for uid in sources]
+        for hit in hits:
+            assert target in (repo / hit["path"]).read_text().splitlines()[hit["line"] - 1]
     assert "Fix the header" in cmd("task", heading) and "failed" in cmd("plan", first)
     cmd("state", heading, "canceled", "--reason", "Unavailable", here=clone)
     assert "Unavailable" in view("next", "--plan", first, here=clone)["blocked"][0]["reason"]
@@ -115,6 +124,13 @@ def handoff(tmp, cli):
     cmd("state", first, "draft")
     cmd("edit", first, "--title", "A", error="commit the reopened")
     commit("Reopen")
+    # Restore the old receipt with its matching index to isolate review lineage.
+    files = ["--", "docs/index.md", plan_path.relative_to(repo).as_posix()]
+    run(repo, "git", "restore", "--source=HEAD^", "--staged", "--worktree", *files)
+    cmd("check", error="reopened Plan")
+    run(repo, "git", "restore", "--source=HEAD", "--worktree", *files)
+    cmd("check", "--staged", error="reopened Plan")
+    run(repo, "git", "restore", "--staged", *files)
     cmd("state", first, "active", "--reviewed", candidate, error="reopened Plan")
     draft = view("show", first)["text"]
     prefix, steps = draft.split("## Steps\n\n")

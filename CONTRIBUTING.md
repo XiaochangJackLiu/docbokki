@@ -1,6 +1,6 @@
 # Contributing to docbokki
 
-**Draft for maintainer review.** This workflow applies to contributions to docbokki itself. Projects using the CLI or installing the skill choose their own branch, commit and review conventions.
+This workflow applies to contributions to docbokki itself. Projects using the CLI or installing the skill choose their own branch, commit and review conventions.
 
 Use the checkout’s CLI for this repository. Run commands below with `uv run --locked`, for example `uv run --locked docbokki check`. Read the [Product roadmap](docs/roadmaps/R-00001-product.md) before choosing work.
 
@@ -13,7 +13,7 @@ Use the checkout’s CLI for this repository. Run commands below with `uv run --
 
 ### Branch names
 
-Use a short, lowercase, hyphenated slug. The numbers below illustrate the format. Only the registrar allocates an ID.
+Use a short, lowercase, hyphenated slug. The numbers below illustrate the format. Use the ID allocated by the CLI.
 
 | Work | Pattern | Example |
 | --- | --- | --- |
@@ -33,7 +33,25 @@ refactor(F-00006): move package to repository root
 test(F-00006): verify installation from the root
 ```
 
-After opening the Draft PR, commit implementation and verification in reviewable steps. Run the relevant regression tests, the normal commit hooks and `docbokki check`. For CLI changes, exercise the installed command. Record the actual command, result and evidence commit. Mark the PR ready and request review of the changes and the acceptance criteria. When a Feature needs formal acceptance, commit its delivered candidate, have that exact revision reviewed, then use `docbokki state ID accepted --reviewed REV` and commit the receipt. Attribute checks to whoever ran them.
+After opening the Draft PR, commit implementation and verification in reviewable steps. Complete the checks below before marking it ready. For formal acceptance, commit the delivered candidate and have a maintainer review that exact revision. Then use `docbokki state ID accepted --reviewed REV` and commit the receipt.
+
+## Testing a delivery
+
+Map each acceptance criterion to a check in the PR. Include the tested revision, command, expected behavior and result. Cite existing tests when they already cover the change. Identify untested risks explicitly. Compare the implementation with the approved design at each milestone and resolve any drift before delivery.
+
+| Change | Checks to include |
+| --- | --- |
+| New or changed behavior | Focused unit tests for normal input, boundaries and failures. Exercise the user workflow through the CLI or other public entry point. |
+| Bug fix | Demonstrate a failing regression test on the old behavior and a pass with the fix. |
+| Records, migrations or writes | Check old registers, staged and working bytes, preserved approvals and recovery from a failed operation. |
+| CLI or packaging | Exercise installed artifacts in a clean project. Compare human and JSON output when both exist. |
+| Documentation or skill only | Run the documented examples, follow links and validate any changed records. Describe manual checks when they are the best evidence. |
+
+Use `uv run --locked python -m unittest discover -s tests/unit` for the fast suite. Add new cases in `tests/unit/test_*.py`. Wire new integration scenarios into [the regression suite](tests/run.sh) and the relevant [native jobs](.github/workflows/native-ci.yml).
+
+On macOS or Linux, run `sh tests/run.sh origin/main` from the topic branch after fetching main. Substitute the PR base revision for another target. This runs the full POSIX suite, reports branch coverage and requires **90% of changed executable Python lines** under `src/docbokki/` and `scripts/` to run. The Linux CI job enforces the same minimum. It measures the Python test runs and their instrumented subprocesses. Review the uncovered lines and the assertions even when the percentage passes. Run `sh tests/run.sh` for the same suite without instrumentation.
+
+Run `uv run --locked python tests/native_ci.py darwin` on macOS, replacing `darwin` with `linux` or `win32` on those platforms. Run the normal commit hooks and `uv run --locked docbokki check`. Record results against the implementation commit with `docbokki evidence` on the open Feature. Rerun affected checks whenever the implementation changes.
 
 ## Merge and ID collisions
 

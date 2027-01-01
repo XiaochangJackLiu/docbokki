@@ -4,7 +4,7 @@ ontology_version: 1
 
 stages:
   implemented: Available since 0.4.0 or earlier.
-  agreed: Introduced for 0.5.0, unavailable in 0.4.0.
+  agreed: Introduced after 0.4.0. Check register_additions for availability.
   candidate: Possible extension without a reserved prefix or delivery commitment.
   contextual: Meaning supplied by an author or an external system.
 
@@ -111,7 +111,14 @@ records:
       canceled: []
     reviewed: []
   guide:
-    stage: candidate
+    stage: agreed
+    prefix: G
+    folder: guides
+    layout: flat
+    initial: draft
+    review_from: draft
+    transitions: *reviewable
+    reviewed: [active, retired]
     purpose: Maintained procedure with its own audience and review history
   scenario:
     stage: candidate
@@ -131,6 +138,7 @@ register_additions:
   2: [feature, architecture, design, decision, term]
   3: [roadmap, milestone]
   4: [plan, task]
+  5: [guide]
 
 # Embedded occurrences have no independent record ID.
 entities:
@@ -233,7 +241,7 @@ relations:
     stage: implemented
     min_register: 2
     binding: record_approval
-    from: [feature, architecture, design, decision, term, roadmap, milestone]
+    from: [feature, architecture, design, decision, term, roadmap, milestone, guide]
     to: receipt
     targets: "0..1"
     sources: "1"
@@ -347,7 +355,10 @@ relations:
     inverse: constrained_by
     rule: A reader interprets the cited boundary or rationale.
   documents:
-    stage: candidate
+    stage: agreed
+    min_register: 5
+    binding: documented_features
+    unique: true
     from: guide
     to: feature
     targets: "0..*"

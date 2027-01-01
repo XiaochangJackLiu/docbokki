@@ -6,16 +6,20 @@ import stat
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import unquote
 
 from .documents import (
     DOCS,
     FOLDERS,
     LEGACY,
+    body_fields,
     decode,
     document_href,
     formal_name,
     link_label,
+    location,
     path_uid,
+    references,
     require,
 )
 from .git import git, head, parent_revisions
@@ -51,14 +55,16 @@ PLANNING = b"register_version = 3\n"
 EXECUTION = b"register_version = 4\n"
 KINDS = tuple(folder for kind, folder in FOLDERS.items() if kind in kinds(3))
 EXECUTION_KINDS = tuple(kind for kind in FOLDERS if kind in kinds(4) - kinds(3))
-EXECUTION_FOLDERS = tuple(FOLDERS[k] for k in EXECUTION_KINDS)
+GUIDES = b"register_version = 5\n"
+GUIDE_RULE = f"{FOLDERS['guide']}/{PREFIX['guide']}-*-*.md text eol=lf\n".encode()
+CONFIGS = {3: PLANNING, 4: EXECUTION, 5: GUIDES}
 EXECUTION_RULES = "".join(
     f"{FOLDERS[k]}/{PREFIX[k]}-*-*.md text eol=lf\n" for k in EXECUTION_KINDS
 ).encode()
 
 
 def folders(version):
-    return KINDS + (EXECUTION_FOLDERS if version >= 4 else ())
+    return tuple(folder for k, folder in FOLDERS.items() if k in kinds(max(3, version)))
 
 
 def lf_guidance(register):
@@ -149,6 +155,7 @@ def render_index(records, register=LEGACY, primary=None):
         "decision",
         "term",
         *EXECUTION_KINDS,
+        "guide",
     ):
         group = [r for _, r in sorted(records.items()) if r["type"] == kind]
         if register == DOCS and group:
@@ -172,17 +179,15 @@ def render_index(records, register=LEGACY, primary=None):
 
 
 def register_version(files, register):
-    if register == DOCS and files.get(register / CONFIG, b"").startswith(EXECUTION):
-        return 4
-    if register == DOCS and files.get(register / CONFIG, b"").startswith(PLANNING):
-        return 3
+    if register == DOCS:
+        for version, prefix in CONFIGS.items():
+            if files.get(register / CONFIG, b"").startswith(prefix):
+                return version
     return 2
 
 
-def planning_config(primary, execution=False):
-    return (EXECUTION if execution else PLANNING) + (
-        f'primary_roadmap = "{primary}"\n'.encode() if primary else b""
-    )
+def planning_config(primary, version):
+    return CONFIGS[version] + (f'primary_roadmap = "{primary}"\n'.encode() if primary else b"")
 
 
 def planning_selection(files, records, register):
@@ -194,7 +199,7 @@ def planning_selection(files, records, register):
         )
         return False, None
     match = re.fullmatch(
-        (EXECUTION if config.startswith(EXECUTION) else PLANNING)
+        CONFIGS.get(register_version(files, register), PLANNING)
         + rb'(?:primary_roadmap = "(R-[0-9]{5})"\n)?',
         config,
     )
@@ -208,7 +213,7 @@ def planning_selection(files, records, register):
     return True, primary
 
 
-def scaffold_contents(register, records, *, planning=False, primary=None, execution=False):
+def scaffold_contents(register, records, *, planning=False, primary=None, version=3):
     result = {
         register / CONFIG: DOCS_SETTINGS if register == DOCS else SETTINGS,
         register / INDEX: render_index(records, register, primary),
@@ -218,7 +223,7 @@ def scaffold_contents(register, records, *, planning=False, primary=None, execut
     if register == DOCS:
         result[register / ATTRIBUTES] = LF_RULES
     if planning:
-        result[register / CONFIG] = planning_config(primary, execution)
+        result[register / CONFIG] = planning_config(primary, version)
         result[register / ATTRIBUTES] += ROADMAP_RULE
     return result
 
@@ -234,10 +239,14 @@ def read_scaffold(root, register):
     return files
 
 
-def has_lf_rules(data, *, extended=True, planning=False, milestones=False, execution=False):
+def has_lf_rules(data, *, extended=True, planning=False, milestones=False, execution=False, guides=False):
     rules = [
         line.strip() for line in data.splitlines() if line.strip() and not line.lstrip().startswith(b"#")
     ]
+    if rules and rules[-1] == GUIDE_RULE.strip():
+        rules.pop()
+    elif guides:
+        return False
     extra = EXECUTION_RULES.splitlines()
     if rules[-len(extra) :] == extra:
         del rules[-len(extra) :]
@@ -269,9 +278,10 @@ def validate_scaffold(files, records, register):
         and not files.get(register / INDEX, b"").startswith(INDEX_HEADER.encode())
     ):
         return planning, primary
-    execution = register_version(files, register) == 4
+    version = register_version(files, register)
+    execution = version >= 4
     for path, data in scaffold_contents(
-        register, records, planning=planning, primary=primary, execution=execution
+        register, records, planning=planning, primary=primary, version=version
     ).items():
         current = files.get(path)
         if current and b"\r\n" in current:
@@ -283,6 +293,7 @@ def validate_scaffold(files, records, register):
                     current,
                     planning=planning,
                     execution=execution,
+                    guides=version >= 5,
                     milestones=execution or any(r["type"] == "milestone" for r in records.values()),
                     extended=planning
                     or any(r["type"] in ("architecture", "design") for r in records.values()),
@@ -401,14 +412,35 @@ def verify_relocation(root, before, after=None):
         require(target == data, f"relocation changed bytes at {path}")
 
 
-def preflight_execution(root, tracked):
+def preflight_upgrade(root, tracked, current, version, records):
     if head(root):
         tracked |= names_at(root, head(root))
-    for name in EXECUTION_FOLDERS:
+    if version == 5:
+        staged = git(root, "diff", "--cached", "--name-only", "--", "docs")
+        require(not staged, f"commit or unstage register changes before enabling Guides: {staged}")
+        # Existing text must not acquire a reserved ID or an ambiguous local link.
+        for row in records.values():
+            for text in body_fields(row):
+                links, plain = references(text)
+                for kind in kinds(5) - kinds(current):
+                    pattern = rf"(?<![A-Za-z0-9]){PREFIX[kind]}-[0-9]{{5}}(?![A-Za-z0-9])"
+                    for value in [
+                        *plain,
+                        *(part for link in links for part in (link.label, link.target, unquote(link.href))),
+                    ]:
+                        require(
+                            not re.search(pattern, value),
+                            f"{location(row, DOCS)}: ambiguous {kind} reference",
+                        )
+    # New prefixes reserve names in every formal directory, including existing ones.
+    previous = {FOLDERS[k] for k in kinds(current)}
+    for name in sorted(folders(version)):
         base = DOCS / name
         directory = root / base
         require(
-            not directory.is_symlink() and (not directory.exists() or directory.is_dir()),
+            not directory.is_symlink()
+            and not directory.is_junction()
+            and (not directory.exists() or directory.is_dir()),
             f"conflict at {base}",
         )
         entries = {p.parts[2] for p in tracked if base in p.parents}
@@ -416,10 +448,13 @@ def preflight_execution(root, tracked):
             entries.update(p.name for p in directory.iterdir())
         require(base not in tracked, f"conflict at {base}")
         for entry in sorted(entries):
-            require(not formal_name(entry, 4), f"conflict at {base / entry}: reserved execution path")
+            if name in previous and formal_name(entry, current):
+                continue
+            label = "execution" if version == 4 else "Guide"
+            require(not formal_name(entry, version), f"conflict at {base / entry}: reserved {label} path")
 
 
-def enable_planning(root, files, records, dry_run, *, execution=False, primary=None):
+def enable_planning(root, files, records, dry_run, *, version, primary=None):
     config, attr = DOCS / CONFIG, DOCS / ATTRIBUTES
     rules = files[attr]
     if not rules.endswith(b"\n"):
@@ -428,22 +463,27 @@ def enable_planning(root, files, records, dry_run, *, execution=False, primary=N
         rules += LF_RULES.removeprefix(BASE_LF_RULES)
     if not has_lf_rules(rules, planning=True):
         rules += ROADMAP_RULE
-    if execution:
+    if version >= 4:
         if not has_lf_rules(rules, planning=True, milestones=True):
             rules += MILESTONE_RULE
-        rules += EXECUTION_RULES
-    proposed = {config: planning_config(primary, execution), attr: rules}
+        if not has_lf_rules(rules, execution=True):
+            rules += EXECUTION_RULES
+    if version == 5 and not has_lf_rules(rules, guides=True):
+        rules += GUIDE_RULE
+    proposed = {config: planning_config(primary, version), attr: rules}
     validate_scaffold(files | proposed, records, DOCS)
     changes = {p: (files[p], data) for p, data in proposed.items() if data != files[p]}
-    label = "Execution uses register version 4" if execution else "Planning uses register version 3"
+    label = {3: "Planning", 4: "Execution", 5: "Guide support"}[
+        version
+    ] + f" uses register version {version}"
     print(f"{label}. Older clients cannot validate this register.")
     if not dry_run:
-        apply_changes(root, changes, rollback=execution)
+        apply_changes(root, changes, rollback=version >= 4)
     for path in changes:
         print(f"{'Would update' if dry_run else 'Updated'} {path.as_posix()}")
 
 
-def initialize(root, dry_run, read_all, planning=False, execution=False):
+def initialize(root, dry_run, read_all, planning=False, execution=False, guides=False):
     require(root.samefile(Path.cwd()), "run init at the Git worktree root")
     register = discover(root, initializing=True)
     directory = root / register
@@ -463,10 +503,11 @@ def initialize(root, dry_run, read_all, planning=False, execution=False):
         and not any(p.parts[0] == str(other) and reserved(p) for p in tracked),
         f"conflict with staged register in {other}",
     )
-    if execution:
+    if execution or guides:
+        capability = "guides" if guides else "execution"
         require(
             register == DOCS and register / CONFIG in files,
-            "execution requires an existing docs/ register; run ordinary init first",
+            f"{capability} requires an existing docs/ register; run ordinary init first",
         )
     if planning:
         require(
@@ -475,18 +516,19 @@ def initialize(root, dry_run, read_all, planning=False, execution=False):
         )
     if register / CONFIG in files:
         records = read_all(root, register)
-        enabled, primary = validate_scaffold(files, records, register)
+        _, primary = validate_scaffold(files, records, register)
         version = register_version(files, register)
         Graph(records, version, primary)
-        if (planning and not enabled) or (execution and version != 4):
-            if execution:
-                preflight_execution(root, tracked)
+        target = 5 if guides else 4 if execution else 3 if planning else 2
+        if target > version:
+            if target >= 4:
+                preflight_upgrade(root, tracked, version, target, records)
 
             require(
                 not git(root, "ls-files", "-u", "--", "docs"),
                 "resolve staged conflicts before enabling planning",
             )
-            enable_planning(root, files, records, dry_run, execution=execution, primary=primary)
+            enable_planning(root, files, records, dry_run, version=target, primary=primary)
             return
         print("Already initialized.")
         if not (directory / ATTRIBUTES).exists():
