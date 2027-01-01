@@ -50,7 +50,8 @@ def query(*records):
 
 class Selection(unittest.TestCase):
     def test_isolated_feature(self):
-        (item,) = query(record(F, "Opening\nparagraph.\n\nPrivate detail."))
+        text = "Opening\nparagraph.\n\n[Page](../note.md) and [external](https://example.org)."
+        (item,) = query(record(F, text))
         self.assertEqual((item["id"], item["excerpt"], item["via"]), (F, "Opening\nparagraph.", []))
         pages, graph = fixture(record(F), record("A-00001"))
         for uid in ["F-00002", "A-00001", "docs/a.md"]:
