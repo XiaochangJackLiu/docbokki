@@ -3,8 +3,10 @@ schema: 3
 uid: M-00001
 type: milestone
 slug: 0-4-release-planning
-state: active
-approval: null
+state: completed
+approval:
+  commit: 33aef040577391a816573e8292f118cd97478c2cd9e6c3d965349ccfb77b5a3e
+  blob: 0d1e463cb192c9adcc04525f97bcc869da247509e0303d1f3df22a67bab89ce5
 ---
 
 # 0.4 — Plan a release in Git

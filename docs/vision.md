@@ -16,7 +16,9 @@ Imagine a team adding CSV export to a reporting tool.
 4. A second contributor sees that the filter test passed but column headings still need verification. They can pick up that work without asking the agent to reconstruct its session.
 5. A reviewer inspects the evidence and decides whether to accept the feature. The milestone view reflects that decision.
 
-The [README walkthrough](../README.md#quickstart) covers the Feature and Design. Version 0.4 also supports Roadmaps and Milestone progress. The proposed [0.5.0 handoff](milestones/M-00003-0-5-execution.md "M-00003") adds shared Tasks and an optional Plan for ordering them.
+The [README walkthrough](../README.md#quickstart) covers the Feature and Design. The [0.4 planning milestone](milestones/M-00001-0-4-release-planning.md "M-00001") introduced Roadmaps and Milestone progress. The [0.5.0 handoff](milestones/M-00003-0-5-execution.md "M-00003") added shared Tasks and an optional Plan for ordering them.
+
+The proposed [0.6.0 discovery milestone](milestones/M-00005-0-6-discovery.md "M-00005") starts with a reader who knows a word but has no link. Searching for TestPyPI should lead to the [release runbook](features/F-00013/release-runbook.md). A reader should also be able to start from the release Feature and find the procedure that explains it.
 
 ## What belongs in the repository
 
@@ -38,4 +40,4 @@ The [Product roadmap](roadmaps/R-00001-product.md "R-00001") sets the current pr
 | 0.9 | Visualization | A reader can follow a milestone through its features to evidence and back to the source records. |
 | 1.0 | Compatibility | A project can upgrade without losing IDs, links, history or review receipts. |
 
-The [runtime design](design/DS-00004-ontology-runtime.md "DS-00004") makes the ontology operational in 0.5. Later discovery and context tools can reuse the same validated relationships. Use the [draft handoff design](design/DS-00003-plan-task-handoff.md "DS-00003") to test the next step. If changing the order of work requires editing a dependency or copying a status between files, revise the model before adding more record types.
+The [runtime design](design/DS-00004-ontology-runtime.md "DS-00004") explains how 0.5 uses the ontology. The [discovery proposal](architecture/A-00005-knowledge-discovery.md "A-00005") reuses those relationships. Existing procedures stay where their authors put them. A team can choose a Guide when a procedure needs its own review and retirement history.

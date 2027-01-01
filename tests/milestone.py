@@ -65,6 +65,13 @@ def example(tmp):
     cli(repo, "edit", first, "--text", plan(REPORTING, ACCOUNTING))
     cli(repo, "edit", second, "--text", plan("Connect", ACCOUNTING))
     before = commit(repo, "Share the scope across plans")
+    inbound = json.loads(cli(repo, "backlinks", two, "--json"))["results"]
+    assert [(hit["id"], hit["relation"]) for hit in inbound] == [
+        (first, "schedules"),
+        (second, "schedules"),
+    ]
+    for hit in inbound:
+        assert ACCOUNTING in (repo / hit["path"]).read_text().splitlines()[hit["line"] - 1]
     assert goal(repo, one)["outstanding_ids"] == [shared]
     assert goal(repo, one)["accepted"] == 1 and goal(repo, two)["accepted"] == 0
     assert not goal(repo, empty)["ready_for_review"]

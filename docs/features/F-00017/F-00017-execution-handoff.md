@@ -3,8 +3,10 @@ schema: 3
 uid: F-00017
 type: feature
 slug: execution-handoff
-state: delivered
-approval: null
+state: accepted
+approval:
+  commit: 33aef040577391a816573e8292f118cd97478c2cd9e6c3d965349ccfb77b5a3e
+  blob: ec52e3aaeaf198ac2b1326a8cdf4da090a21d4241e53ee6d0a5fe59f31a9f0b6
 pull_requests:
 - https://github.com/XiaochangJackLiu/docbokki/pull/19
 evidence:

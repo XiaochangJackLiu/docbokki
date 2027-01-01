@@ -36,7 +36,7 @@ ADAPTERS = frozenset(
     """
 bound_links local_links design_feature_links primary_roadmap roadmap_outcomes
 leading_milestone scope_members record_approval pull_requests feature_evidence evidence_file
-plan_approval steps owning_feature prerequisites task_evidence attempt_file
+plan_approval steps owning_feature prerequisites task_evidence attempt_file documented_features
 """.split()
 )
 FLAGS = {"ordered", "unique", "acyclic", "forbid_self"}
@@ -47,7 +47,7 @@ EDGE = {"stage", "from", "to", "targets", "sources", "inverse", "rule"}
 
 def validate_types(data):
     additions = data["register_additions"]
-    ensure(set(additions) == {2, 3, 4}, "register_additions")
+    ensure(set(additions) == {2, 3, 4, 5}, "register_additions")
     enabled = {}
     for version in sorted(additions):
         for kind in additions[version]:

@@ -7,6 +7,7 @@ import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from guides import installed
 from handoff import handoff
 from hooks import ENV, PROJECT, run, test_init, test_wheel_worktrees
 
@@ -46,6 +47,7 @@ def verify(tmp, expected_platform):
     wheel_case = tmp / "wheel-case"
     wheel_case.mkdir()
     handoff(wheel_case, cli)
+    installed(wheel_case, cli)
     test_init(tmp, [cli])
     test_wheel_worktrees(tmp, [cli])
     archive_case = tmp / "archive-case"
@@ -53,6 +55,7 @@ def verify(tmp, expected_platform):
     ENV.update(UV_TOOL_DIR=str(archive_case / "tools"), UV_TOOL_BIN_DIR=str(archive_case / "bin"))
     run(archive_case, "uv", "tool", "install", "--python", sys.executable, sdist)
     handoff(archive_case, archive_case / "bin" / cli.name)
+    installed(archive_case, archive_case / "bin" / cli.name)
     print(
         "PASS installed native entry point, real register, staged checks, init and concurrent allocations"
     )

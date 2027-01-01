@@ -79,7 +79,7 @@ def read_staged(root, tree, register, validate):
         return row.startswith(("100644 blob ", "100755 blob "))
 
     for record in index.values():
-        validate(root, record, index, register, staged_file=local_file)
+        validate(root, record, index, register, version, staged_file=local_file)
     _, primary = validate_scaffold(scaffold, index, register)
     Graph(index, register_version(scaffold, register), primary)
     return index, version

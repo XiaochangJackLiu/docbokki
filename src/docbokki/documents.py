@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.rules_inline.link import link as parse_link
 
 from .ontology import FOLDERS, PREFIX, RECORDS, kinds
 
@@ -36,7 +37,21 @@ FRONT_FIELDS = (
     "evidence",
     "invalidated_attempts",
 )
+
+
+def located_link(state, silent):
+    # CommonMark reports the block's line range. Keep the opening bracket's
+    # offset too, even when the paragraph or link spans multiple lines.
+    start, first = state.pos, len(state.tokens)
+    matched = parse_link(state, silent)
+    if matched and not silent:
+        opening = next(t for t in state.tokens[first:] if t.type == "link_open")
+        opening.meta["line"] = state.src.count("\n", 0, start)
+    return matched
+
+
 MD = MarkdownIt("commonmark")
+MD.inline.ruler.at("link", located_link)
 
 
 def require(condition, message):
@@ -54,7 +69,7 @@ DOCS = Path("docs")
 
 
 def formal_name(name, version=3):
-    if version < 4 and name.partition("-")[0] in {PREFIX[k] for k in kinds(4) - kinds(3)}:
+    if name.partition("-")[0] in {PREFIX[k] for k in kinds(5) - kinds(max(3, version))}:
         return False
     # Reserve the new namespaces even when the numeric suffix is malformed.
     return (
@@ -121,12 +136,19 @@ class Link:
     href: str
     target: str
     label: str
+    line: int | None = None
+    section: str | None = None
+    first: bool = False
 
 
 @lru_cache(maxsize=1024)
 def references(text):
     links, plain = [], []
-    for token in MD.parse(text):
+    section = None
+    tokens = MD.parse(text)
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open" and token.level == 0:
+            section = tokens[i + 1].content if token.tag == "h2" else None
         require(token.type != "html_block", "use Markdown links; raw HTML is unsupported")
         if token.type != "inline":
             continue
@@ -136,7 +158,16 @@ def references(text):
             if child.type == "link_open":
                 opening, label = child, []
             elif child.type == "link_close":
-                links.append(Link(opening.attrGet("href"), opening.attrGet("title") or "", "".join(label)))
+                links.append(
+                    Link(
+                        opening.attrGet("href"),
+                        opening.attrGet("title") or "",
+                        "".join(label),
+                        token.map[0] + opening.meta.get("line", 0),
+                        section,
+                        opening is token.children[0],
+                    )
+                )
                 opening = None
             elif child.type == "text":
                 (label if opening else plain).append(child.content)
@@ -259,15 +290,22 @@ def add_reference(source, target, *, bullet="-"):
     source["links"] = document_ids(source)
 
 
-def validate_references(record, index, check_local_file, register=LEGACY):
+def typed_title(title, enabled):
+    # Pre-v5 link titles beginning with G- were ordinary Markdown.
+    return bool(UID.fullmatch(title)) and (kind_of(title) != "guide" or "guide" in enabled)
+
+
+def validate_references(record, index, check_local_file, register, version):
     for text in body_fields(record):
         links, plain = references(text)
-        validate_links(record, index, links, plain, check_local_file, register)
+        validate_links(record, index, links, plain, check_local_file, register, version)
 
 
-def validate_links(record, index, links, plain, check_local_file, register):
+def validate_links(record, index, links, plain, check_local_file, register, version):
     # Reserve planning IDs only in registers that use their namespaces.
     enabled = kinds(2) | {kind_of(uid) for uid in index}
+    if "guide" in kinds(version):
+        enabled.add("guide")
     if record["type"] == "roadmap":
         enabled.add("milestone")
     bare_id = re.compile(rf"(?<![A-Za-z0-9]){id_pattern(enabled)}[0-9]{{5}}(?![A-Za-z0-9])")
@@ -280,7 +318,7 @@ def validate_links(record, index, links, plain, check_local_file, register):
             all(match == link.target for match in bare_id.findall(link.label)),
             "link label and stable target ID disagree",
         )
-        if UID.fullmatch(link.target):
+        if typed_title(link.target, enabled):
             require(
                 link.target in index and link.target != record["uid"],
                 f"unknown or self target {link.target}",
@@ -310,7 +348,7 @@ def validate_links(record, index, links, plain, check_local_file, register):
         )
         uid = path_uid(str(path))
         require(
-            not uid or kind_of(uid) in (kinds(4) - kinds(3)) - enabled, "formal link requires a target ID"
+            not uid or kind_of(uid) in (kinds(5) - kinds(3)) - enabled, "formal link requires a target ID"
         )
 
 

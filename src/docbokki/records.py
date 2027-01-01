@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import execution, milestone, roadmap, work
+from . import discovery, execution, guide, milestone, roadmap, work
 from .documents import (
     DOCS,
     SLUG,
@@ -77,7 +77,7 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def read_all(root, register):
+def read_all(root, register, read_file=Path.read_bytes):
     index = {}
     base = root / register
     require(not base.is_symlink(), f"{register} cannot be a symlink")
@@ -117,7 +117,7 @@ def read_all(root, register):
                     f"invalid or duplicate record {path.name}",
                 )
                 require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
-                data = path.read_bytes()
+                data = read_file(path)
                 if data.startswith(b"---\r\n"):
                     raise ValueError(
                         f"CRLF in {path.relative_to(root).as_posix()}; {lf_guidance(register)}"
@@ -141,7 +141,7 @@ def read_all(root, register):
                     )
                 index[uid] = record
     for record in index.values():
-        validate(root, record, index, register)
+        validate(root, record, index, register, version)
     return index
 
 
@@ -206,7 +206,7 @@ def validate_legacy_source(root, record, source):
     )
 
 
-def validate(root, record, index, register, *, staged_file=None):
+def validate(root, record, index, register, version, *, staged_file=None):
     kind = record["type"]
     fields = {"schema", "type", "uid", "slug", "title", "text", "links", "state", "approval"}
     if kind == "feature":
@@ -248,7 +248,7 @@ def validate(root, record, index, register, *, staged_file=None):
         roadmap.sections(record["text"])
     if kind == "milestone":
         milestone.parse(record)
-    validate_references(record, index, staged_file or local_file, register)
+    validate_references(record, index, staged_file or local_file, register, version)
     state = record["state"]
     require(isinstance(state, str) and state in STATES[kind], "invalid state")
     validate_approval(root, record, register)
@@ -299,14 +299,18 @@ def validate_approval(root, record, register):
     ]
     require(ancestors, "approval revision must be an ancestor")
     reviewed = history(root, commit).get(record["uid"])
-    require(
-        reviewed is not None
-        and any(
-            (entry := history(root, tip).get(record["uid"])) and entry.birth == reviewed.birth
-            for tip in ancestors
-        ),
-        "missing reviewed allocation in this lineage",
-    )
+    lineage = [
+        entry
+        for tip in ancestors
+        if (entry := history(root, tip).get(record["uid"])) and reviewed and entry.birth == reviewed.birth
+    ]
+    require(lineage, "missing reviewed allocation in this lineage")
+    if kind in ("plan", "guide"):
+        # Even a byte-identical draft needs a new receipt after a committed reopening.
+        require(
+            all(entry.prior_reviews <= reviewed.prior_reviews for entry in lineage),
+            f"review the reopened {kind.title()} revision",
+        )
     path = location(record, reviewed.register)
     blob = git(root, "rev-parse", "--verify", f"{commit}:{path.as_posix()}")
     require(receipt["blob"] == blob, "approval blob does not match the recorded Git revision")
@@ -361,6 +365,9 @@ def parse_args():
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
     upgrades = init.add_mutually_exclusive_group()
     upgrades.add_argument(
+        "--guides", action="store_true", help="enable Guide records in an existing docs/ register"
+    )
+    upgrades.add_argument(
         "--execution",
         action="store_true",
         help="enable Plan and Task records in an existing docs/ register",
@@ -384,6 +391,12 @@ def parse_args():
     selector.add_argument("--feature", metavar="ID")
     selector.add_argument("--plan", metavar="ID")
     upcoming.add_argument("--json", action="store_true")
+    search = cmds.add_parser("search", help="find text in records and tracked Markdown pages")
+    search.add_argument("query")
+    search.add_argument("--json", action="store_true")
+    backlinks = cmds.add_parser("backlinks", help="show incoming links to a record ID or a Markdown path")
+    backlinks.add_argument("target", metavar="ID_OR_PATH")
+    backlinks.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -391,7 +404,7 @@ def parse_args():
         metavar="ID",
         action="append",
         default=[],
-        help="affected Feature for a Design or member of a Milestone, repeatable",
+        help="affected Feature for a Design, Milestone, Guide or Task",
     )
     new.add_argument("--depends-on", action="append", default=[], metavar="TASK")
     new.add_argument(
@@ -458,6 +471,9 @@ def parse_args():
 
 
 def add_open_link(source, target):
+    if source["type"] == "guide":
+        guide.append(source, target)
+        return
     if source["type"] == "plan" and target["type"] == "task":
         execution.append_step(source, {target["uid"]: target}, target["uid"])
         return
@@ -513,10 +529,10 @@ def change(root, args, record, ours, index, register):
                 uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
                 f"{uid}: reviewed version must belong to this allocation",
             )
-            if kind == "plan":
+            if kind in ("plan", "guide"):
                 require(
                     reviewed[uid].prior_reviews == ours[uid].prior_reviews,
-                    "review the reopened Plan revision",
+                    f"review the reopened {kind.title()} revision",
                 )
             path = location(record, register)
             reviewed_path = location(record, reviewed[uid].register)
@@ -643,7 +659,7 @@ def renumber(root, uid, index, ours, incoming, register, primary, version):
     index[new] = replacement
     Graph(index, version, primary)
     for ref in index.values():
-        validate(root, ref, index, register)
+        validate(root, ref, index, register, version)
     if (root / register / CONFIG).exists():
         path = register / INDEX
         changes[path] = ((root / path).read_bytes(), render_index(index, register, primary))
@@ -657,7 +673,7 @@ def publish(root, register, scaffold, index, changes, primary):
     if config in scaffold:
         proposed = {listing: render_index(index, register, primary)}
         if register_version(scaffold, register) >= 3:
-            proposed[config] = planning_config(primary, register_version(scaffold, register) == 4)
+            proposed[config] = planning_config(primary, register_version(scaffold, register))
             attr = register / ATTRIBUTES
             if any(r["type"] == "milestone" for r in index.values()) and not has_lf_rules(
                 scaffold[attr], planning=True, milestones=True
@@ -683,10 +699,11 @@ def main():
             if journal_path(root).exists():
                 require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
                 recover(root)
-            initialize(root, args.dry_run, read_all, args.planning, args.execution)
+            initialize(root, args.dry_run, read_all, args.planning, args.execution, args.guides)
             return
         staged = args.action == "check" and args.staged
-        if staged:
+        querying = args.action in ("search", "backlinks")
+        if staged or querying:
             require(
                 not journal_path(root).exists(), "finish the pending record transaction before committing"
             )
@@ -694,12 +711,13 @@ def main():
             recover(root)
         tree = git(root, "write-tree") if staged else None
         register = discover(root, tree=tree)
+        snapshot = discovery.Snapshot(root, register) if querying else None
         parents = checked_parents(root)
         scaffold = {}
         if staged:
             index, format_version = read_staged(root, tree, register, validate)
         else:
-            index = read_all(root, register)
+            index = read_all(root, register, snapshot.read_record if querying else Path.read_bytes)
             scaffold = read_scaffold(root, register)
             if args.action == "list" and args.markdown:
                 planning, primary = planning_selection(scaffold, index, register)
@@ -708,7 +726,11 @@ def main():
             format_version = register_version(scaffold, register)
             graph = Graph(index, format_version, primary)
         require(
-            format_version == 4 or all(p.version < 4 for p in parents),
+            format_version >= 5 or all(p.version < 5 for p in parents),
+            "cannot downgrade a Guide register",
+        )
+        require(
+            format_version >= 4 or all(p.version < 4 for p in parents),
             "cannot downgrade an execution register",
         )
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
@@ -716,12 +738,15 @@ def main():
             if len(parents) > 1:
                 verify_relocation_merge(root, parent_revisions(root), tree)
             require(
-                args.action in ("check", "list", "show"),
+                querying or args.action in ("check", "list", "show"),
                 "commit the complete relocation before changing records",
             )
         for parent in parents:
             for uid, entry in parent.items():
                 preserve_approval(root, uid, entry, index.get(uid), parents if len(parents) > 1 else ())
+        if querying:
+            discovery.display(snapshot, graph, args)
+            return
         ours = parents[0]
         if args.action in ("check-merge", "renumber-draft"):
             require(
@@ -800,6 +825,9 @@ def main():
                 )
                 if not args.body_file:
                     args.text = args.text.rstrip() + "\n\n## Scope"
+            elif args.type == "guide":
+                require(format_version >= 5, "enable Guides with docbokki init --guides")
+                guide.prepare(args, index)
             elif args.type == "design":
                 require(
                     args.feature
@@ -811,7 +839,7 @@ def main():
                     "cannot change an accepted Feature",
                 )
             elif args.type != "task":
-                require(not args.feature, "--feature applies only to a Design or Milestone or Task")
+                require(not args.feature, "--feature applies only to a Design, Milestone, Guide or Task")
             require(args.type in graph.enabled, "this type requires docbokki init --execution")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
@@ -837,7 +865,13 @@ def main():
             record = index[args.uid]
             if args.action == "show":
                 if args.json:
-                    print(json.dumps(record, indent=2, ensure_ascii=False))
+                    print(
+                        json.dumps(
+                            dict(record, links=graph.targets("bound_links", args.uid)),
+                            indent=2,
+                            ensure_ascii=False,
+                        )
+                    )
                 else:
                     sys.stdout.buffer.write((root / location(record, register)).read_bytes())
                 return
@@ -854,7 +888,7 @@ def main():
         record["links"] = document_ids(record)
         index[record["uid"]] = record
         changed = {record["uid"]}
-        if creating and record["type"] == "milestone":
+        if creating and record["type"] in ("milestone", "guide"):
             for feature in args.feature:
                 add_open_link(record, index[feature])
             partners = []
@@ -878,7 +912,7 @@ def main():
         changes = {}
         for uid in changed:
             updated_record = index[uid]
-            validate(root, updated_record, index, register)
+            validate(root, updated_record, index, register, format_version)
             for parent in parents:
                 if uid in parent:
                     preserve_approval(
@@ -887,11 +921,11 @@ def main():
             path = location(updated_record, register)
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
-        if creating and record["type"] in ("roadmap", "milestone", "plan", "task"):
+        if creating and record["type"] in ("roadmap", "milestone", "plan", "task", "guide"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:
-                    validate(root, other, index, register)
+                    validate(root, other, index, register, format_version)
         publish(root, register, scaffold, index, changes, primary)
         print(record["uid"])
 
