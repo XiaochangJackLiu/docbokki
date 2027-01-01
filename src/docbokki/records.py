@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import discovery, execution, guide, milestone, roadmap, work
+from . import context, discovery, execution, guide, milestone, roadmap, work
 from .documents import (
     DOCS,
     SLUG,
@@ -391,6 +391,11 @@ def parse_args():
     selector.add_argument("--feature", metavar="ID")
     selector.add_argument("--plan", metavar="ID")
     upcoming.add_argument("--json", action="store_true")
+    sources = cmds.add_parser(
+        "context", help="explain a Feature with cited sources and historical evidence"
+    )
+    sources.add_argument("target", metavar="FEATURE")
+    sources.add_argument("--json", action="store_true")
     search = cmds.add_parser("search", help="find text in records and tracked Markdown pages")
     search.add_argument("query")
     search.add_argument("--json", action="store_true")
@@ -702,7 +707,7 @@ def main():
             initialize(root, args.dry_run, read_all, args.planning, args.execution, args.guides)
             return
         staged = args.action == "check" and args.staged
-        querying = args.action in ("search", "backlinks")
+        querying = args.action in ("search", "backlinks", "context")
         if staged or querying:
             require(
                 not journal_path(root).exists(), "finish the pending record transaction before committing"
@@ -744,6 +749,9 @@ def main():
         for parent in parents:
             for uid, entry in parent.items():
                 preserve_approval(root, uid, entry, index.get(uid), parents if len(parents) > 1 else ())
+        if args.action == "context":
+            context.display(snapshot, graph, args)
+            return
         if querying:
             discovery.display(snapshot, graph, args)
             return
