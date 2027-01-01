@@ -201,6 +201,9 @@ def installed(tmp, cli_path):
     page.write_text("# Restore\n\n[Cache](features/F-00001/F-00001-cache.md)\n")
     commit(repo, "Instructions")
     assert json.loads(call("search", "Restore", "--json"))["results"][0]["path"] == "docs/restore.md"
+    before = json.loads(call("context", feature, "--json"))["results"]
+    assert [r["category"] for r in before] == ["feature", "citation"]
+    assert "docs/restore.md:3" in call("context", feature)
     call("init", "--guides", "--dry-run")
     call("init", "--guides")
     guide = call(*CREATE, "--feature", feature)
@@ -210,13 +213,17 @@ def installed(tmp, cli_path):
     rows = json.loads(call("backlinks", feature, "--json"))["results"]
     assert {r["relation"] for r in rows} == {"documents", "citation"}
     assert any(r["state"] == "active" and r["id"] == guide for r in rows)
+    after = json.loads(call("context", feature, "--json"))["results"]
+    assert [r["category"] for r in after] == ["feature", "current_guide", "citation"]
+    assert after[1]["id"] == guide and after[1]["state"] == "active"
+    assert [after[0], after[2]] == before
     call("check", "--staged")
     clone = tmp / "guide-clone"
     run(tmp, "git", "clone", "-q", "--no-local", repo, clone)
-    for args in (["search", "Restore"], ["backlinks", feature]):
+    for args in (["search", "Restore"], ["backlinks", feature], ["context", feature]):
         for flags in ([], ["--json"]):
             assert call(*args, *flags) == run(clone, cli_path, *args, *flags)
-    print("PASS installed search, citation, Guide review and backlinks in a fresh clone")
+    print("PASS installed search, citation, Guide review, context and backlinks in a fresh clone")
 
 
 if __name__ == "__main__":

@@ -63,13 +63,15 @@ jobs:
         env:
           COVERAGE_BASE: ${{ runner.os == 'Linux' && (github.event.pull_request.base.sha || github.event.before) || '' }}
         run: sh tests/run.sh "$COVERAGE_BASE"
-      - name: Windows discovery and Guide lifecycle
+      - name: Windows discovery, Guide lifecycle and Feature context
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           uv run --locked python tests/discovery.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           uv run --locked python tests/guides.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv run --locked python tests/feature_context.py
       - name: Windows architecture, design and branch allocations
         if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
         shell: pwsh
