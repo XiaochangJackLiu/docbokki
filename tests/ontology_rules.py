@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from guides import CREATE
 from hooks import PROJECT, run
 
 from docbokki.ontology import DRAFT, PREFIX, REVIEW_FROM, REVIEWED_STATES, REVISIONED, STATES, kinds
@@ -36,7 +37,8 @@ def compatibility():
     }
     assert kinds(3) == fixtures.keys() and kinds(2) == kinds(3) - {"milestone", "roadmap"}
     assert kinds(4) == kinds(3) | {"plan", "task"}
-    assert REVISIONED == {"architecture", "design", "roadmap", "plan"}
+    assert kinds(5) == kinds(4) | {"guide"}
+    assert REVISIONED == {"architecture", "design", "roadmap", "plan", "guide"}
     for kind, (prefix, initial, source, reviewed, edges) in fixtures.items():
         assert (PREFIX[kind], DRAFT[kind], REVIEW_FROM[kind]) == (prefix, initial, source)
         assert set(reviewed.split()) == REVIEWED_STATES[kind]
@@ -158,6 +160,23 @@ def isolated(tmp):
     resource.write_text(original)
     run(repo, *cmd, "check", "--staged")
     run(repo, *cmd, "state", task, "canceled", "--reason", "Test")
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Before Guides")
+    run(repo, *cmd, "init", "--guides")
+    limited = original.replace(
+        'targets: "0..*"\n    sources: "0..*"\n    inverse: documented_by',
+        'targets: "0..1"\n    sources: "0..*"\n    inverse: documented_by',
+    )
+    assert limited != original
+    resource.write_text(limited)
+    create = [*cmd, *CREATE, "--feature", owner, "--feature", second]
+    run(repo, *create, error="documented_features expects 0..1")
+    resource.write_text(original)
+    run(repo, *create)
+    run(repo, "git", "add", "docs")
+    resource.write_text(limited)
+    for opts in ([], ["--staged"]):
+        run(repo, *cmd, "check", *opts, error="documented_features expects 0..1")
 
 
 if __name__ == "__main__":

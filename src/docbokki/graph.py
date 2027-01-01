@@ -4,7 +4,7 @@ from collections import defaultdict
 from graphlib import CycleError, TopologicalSorter
 from urllib.parse import urlsplit
 
-from . import execution, milestone, roadmap
+from . import execution, guide, milestone, roadmap
 from .documents import UID, body_fields, references, require
 from .ontology import RELATIONS, kinds, options
 
@@ -102,6 +102,9 @@ class Graph:
                     self.add("roadmap_outcomes", uid, node, "outcome")
                     if target := outcome["milestone_id"]:
                         self.add("leading_milestone", node, target)
+        if kind == "guide":
+            for feature in guide.parse(record):
+                self.add("documented_features", uid, feature)
         if kind == "milestone":
             self.content[uid] = milestone.parse(record)
             for member in self.content[uid][1]:

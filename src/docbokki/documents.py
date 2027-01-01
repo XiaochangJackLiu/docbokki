@@ -54,7 +54,7 @@ DOCS = Path("docs")
 
 
 def formal_name(name, version=3):
-    if version < 4 and name.partition("-")[0] in {PREFIX[k] for k in kinds(4) - kinds(3)}:
+    if name.partition("-")[0] in {PREFIX[k] for k in kinds(5) - kinds(max(3, version))}:
         return False
     # Reserve the new namespaces even when the numeric suffix is malformed.
     return (
@@ -310,7 +310,7 @@ def validate_links(record, index, links, plain, check_local_file, register):
         )
         uid = path_uid(str(path))
         require(
-            not uid or kind_of(uid) in (kinds(4) - kinds(3)) - enabled, "formal link requires a target ID"
+            not uid or kind_of(uid) in (kinds(5) - kinds(3)) - enabled, "formal link requires a target ID"
         )
 
 

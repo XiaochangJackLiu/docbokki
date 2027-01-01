@@ -35,6 +35,7 @@ PARSER = MarkdownIt("commonmark")
 PARSER.inline.ruler.at("link", located_link)
 RELATION_NAMES = {rule["binding"]: name for name, rule in RULES["relations"].items() if "binding" in rule}
 SECTIONS = {
+    ("guide", "Documents"): "documented_features",
     ("milestone", "Scope"): "scope_members",
     ("plan", "Steps"): "steps",
     ("task", "Feature"): "owning_feature",

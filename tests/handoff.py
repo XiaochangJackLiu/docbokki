@@ -52,7 +52,7 @@ def handoff(tmp, cli):
     cmd("init")
     cmd("next", error="init --execution")
     cmd("init", "--execution")
-    cmd("new", "guide", "--title", "Guide", "--text", "No", error="invalid choice")
+    cmd("new", "guide", "--title", "Guide", "--text", "No", error="init --guides")
     export, docs = create("feature", "Export"), create("feature", "Docs")
     artifact = repo / "test.txt"
     artifact.write_bytes(b"data\n")

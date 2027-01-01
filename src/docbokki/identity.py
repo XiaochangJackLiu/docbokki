@@ -67,16 +67,17 @@ def issued_ids(root):
             commit = name.removeprefix("commit:")
         elif uid := path_uid(name):
             # A phase plan could have a canonical-looking name long before opt-in.
-            if MIN_VERSION[kind_of(uid)] >= 4 and not execution_tree(root, commit):
+            minimum = MIN_VERSION[kind_of(uid)]
+            if minimum >= 4 and tree_version(root, commit) < minimum:
                 continue
             result.add(uid)
     return result
 
 
 @cache
-def execution_tree(root, commit):
+def tree_version(root, commit):
     config = git(root, "ls-tree", commit, "--", "docs/docbokki.toml")
-    return bool(config) and config_version(root, config.split()[2]) == 4
+    return config_version(root, config.split()[2]) if config else 2
 
 
 def allocate(root, kind, index, write_file):

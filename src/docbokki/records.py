@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import discovery, execution, milestone, roadmap, work
+from . import discovery, execution, guide, milestone, roadmap, work
 from .documents import (
     DOCS,
     SLUG,
@@ -361,6 +361,9 @@ def parse_args():
     init.add_argument("--dry-run", action="store_true", help="preview the scaffold without writing files")
     upgrades = init.add_mutually_exclusive_group()
     upgrades.add_argument(
+        "--guides", action="store_true", help="enable Guide records in an existing docs/ register"
+    )
+    upgrades.add_argument(
         "--execution",
         action="store_true",
         help="enable Plan and Task records in an existing docs/ register",
@@ -397,7 +400,7 @@ def parse_args():
         metavar="ID",
         action="append",
         default=[],
-        help="affected Feature for a Design or member of a Milestone, repeatable",
+        help="affected Feature for a Design, Milestone, Guide or Task",
     )
     new.add_argument("--depends-on", action="append", default=[], metavar="TASK")
     new.add_argument(
@@ -464,6 +467,9 @@ def parse_args():
 
 
 def add_open_link(source, target):
+    if source["type"] == "guide":
+        guide.append(source, target)
+        return
     if source["type"] == "plan" and target["type"] == "task":
         execution.append_step(source, {target["uid"]: target}, target["uid"])
         return
@@ -519,10 +525,10 @@ def change(root, args, record, ours, index, register):
                 uid in reviewed and uid in ours and reviewed[uid].birth == ours[uid].birth,
                 f"{uid}: reviewed version must belong to this allocation",
             )
-            if kind == "plan":
+            if kind in ("plan", "guide"):
                 require(
                     reviewed[uid].prior_reviews == ours[uid].prior_reviews,
-                    "review the reopened Plan revision",
+                    f"review the reopened {kind.title()} revision",
                 )
             path = location(record, register)
             reviewed_path = location(record, reviewed[uid].register)
@@ -663,7 +669,7 @@ def publish(root, register, scaffold, index, changes, primary):
     if config in scaffold:
         proposed = {listing: render_index(index, register, primary)}
         if register_version(scaffold, register) >= 3:
-            proposed[config] = planning_config(primary, register_version(scaffold, register) == 4)
+            proposed[config] = planning_config(primary, register_version(scaffold, register))
             attr = register / ATTRIBUTES
             if any(r["type"] == "milestone" for r in index.values()) and not has_lf_rules(
                 scaffold[attr], planning=True, milestones=True
@@ -689,7 +695,7 @@ def main():
             if journal_path(root).exists():
                 require(not args.dry_run, "pending transaction; retry without --dry-run to recover")
                 recover(root)
-            initialize(root, args.dry_run, read_all, args.planning, args.execution)
+            initialize(root, args.dry_run, read_all, args.planning, args.execution, args.guides)
             return
         staged = args.action == "check" and args.staged
         querying = args.action in ("search", "backlinks")
@@ -716,7 +722,11 @@ def main():
             format_version = register_version(scaffold, register)
             graph = Graph(index, format_version, primary)
         require(
-            format_version == 4 or all(p.version < 4 for p in parents),
+            format_version >= 5 or all(p.version < 5 for p in parents),
+            "cannot downgrade a Guide register",
+        )
+        require(
+            format_version >= 4 or all(p.version < 4 for p in parents),
             "cannot downgrade an execution register",
         )
         relocating = any(entry.register != register for parent in parents for entry in parent.values())
@@ -811,6 +821,9 @@ def main():
                 )
                 if not args.body_file:
                     args.text = args.text.rstrip() + "\n\n## Scope"
+            elif args.type == "guide":
+                require(format_version >= 5, "enable Guides with docbokki init --guides")
+                guide.prepare(args, index)
             elif args.type == "design":
                 require(
                     args.feature
@@ -822,7 +835,7 @@ def main():
                     "cannot change an accepted Feature",
                 )
             elif args.type != "task":
-                require(not args.feature, "--feature applies only to a Design or Milestone or Task")
+                require(not args.feature, "--feature applies only to a Design, Milestone, Guide or Task")
             require(args.type in graph.enabled, "this type requires docbokki init --execution")
             uid = allocate(root, args.type, index, write_counter)
             require(uid not in index, "UID collision, retry")
@@ -865,7 +878,7 @@ def main():
         record["links"] = document_ids(record)
         index[record["uid"]] = record
         changed = {record["uid"]}
-        if creating and record["type"] == "milestone":
+        if creating and record["type"] in ("milestone", "guide"):
             for feature in args.feature:
                 add_open_link(record, index[feature])
             partners = []
@@ -898,7 +911,7 @@ def main():
             path = location(updated_record, register)
             previous = None if creating and uid == record["uid"] else (root / path).read_bytes()
             changes[path] = (previous, record_bytes(updated_record))
-        if creating and record["type"] in ("roadmap", "milestone", "plan", "task"):
+        if creating and record["type"] in ("roadmap", "milestone", "plan", "task", "guide"):
             # A planning namespace can make a previously ordinary reference ambiguous.
             for other in index.values():
                 if other is not record:
