@@ -27,7 +27,7 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for [nine document types](#nine-document-types). The [0.6 preview](#find-a-procedure) adds search, backlinks and an optional tenth type, Guide.
+**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for [nine document types](#nine-document-types). The [0.6 preview](#find-a-procedure) adds search, backlinks and an optional tenth type, Guide. The [0.7 preview](#trace-a-feature) brings the sources for one Feature together.
 
 ## Quickstart
 
@@ -220,6 +220,21 @@ The Guide appears as a draft with a `documents` link to the Feature. Commit the 
 </details>
 
 **Before using Guides in a shared project**, upgrade every CLI, skill and CI job to a version supporting register v5. Version 0.5.0 cannot read v5. In an existing v2, v3 or v4 `docs/` register, preview with `docbokki init --guides --dry-run`, resolve any conflicts, then run `docbokki init --guides` and commit the settings and attributes together. Existing procedures stay in place.
+
+## Trace a Feature
+
+**0.7 preview.** Should a paused Task restart automatically? Try this in a full clone of docbokki with the development CLI. The query works on existing registers without an upgrade.
+
+```sh
+uv run --locked docbokki context F-00017
+uv run --locked docbokki context F-00017 --json
+```
+
+1. Start with the [handoff Feature](docs/features/F-00017/F-00017-execution-handoff.md). It was accepted. Its receipt identifies the reviewed commit and file.
+2. Follow the source lines to the [draft Design](docs/design/DS-00003-plan-task-handoff.md#L58) and [proposed Decision](docs/decisions/D-00002-records-and-views.md#L53). Both describe **explicit resume**. Each keeps its own review state. Only active Guides that explicitly document the Feature appear as current instructions.
+3. Check the acceptance evidence. It points to [the original handoff test](https://github.com/XiaochangJackLiu/docbokki/blob/ed18b7697fe5c00fce232660101db4ddfad6a8195b6c14147c019b62c110ae5a/tests/handoff.py) even if your copy has changed. The CLI displays the recorded command without running it.
+
+In your own project, substitute your Feature ID. Both views show the same sources and explain each link. Check for local changes, warnings and omitted results before drawing conclusions. The query follows at most two links and limits each response to 64 KiB. Open the cited files for full passages and [see the limits](.agents/skills/docbokki/references/records.md#feature-context) for details.
 
 ## Plan a release
 

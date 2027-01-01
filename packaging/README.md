@@ -45,4 +45,6 @@ gh skill install XiaochangJackLiu/docbokki docbokki@v0.5.0 --allow-hidden-dirs -
 
 Compare the version in `SKILL.md` with `docbokki --version`. The Skill provides instructions and references and delegates record changes to this console command. The release's PyPI provenance identifies the Git revision used to build the CLI.
 
+The [Feature context walkthrough](https://github.com/XiaochangJackLiu/docbokki#trace-a-feature) uses the 0.7 development CLI. The 0.5.0 installation above predates `docbokki context`.
+
 [Source and installation guide](https://github.com/XiaochangJackLiu/docbokki) · [Issue tracker](https://github.com/XiaochangJackLiu/docbokki/issues)
