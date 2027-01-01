@@ -10,7 +10,7 @@ import tempfile
 from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 
-from . import execution, milestone, roadmap, work
+from . import discovery, execution, milestone, roadmap, work
 from .documents import (
     DOCS,
     SLUG,
@@ -77,7 +77,7 @@ def nonempty(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def read_all(root, register):
+def read_all(root, register, read_file=Path.read_bytes):
     index = {}
     base = root / register
     require(not base.is_symlink(), f"{register} cannot be a symlink")
@@ -117,7 +117,7 @@ def read_all(root, register):
                     f"invalid or duplicate record {path.name}",
                 )
                 require(not path.is_symlink() and path.is_file(), f"invalid file for {uid}")
-                data = path.read_bytes()
+                data = read_file(path)
                 if data.startswith(b"---\r\n"):
                     raise ValueError(
                         f"CRLF in {path.relative_to(root).as_posix()}; {lf_guidance(register)}"
@@ -384,6 +384,9 @@ def parse_args():
     selector.add_argument("--feature", metavar="ID")
     selector.add_argument("--plan", metavar="ID")
     upcoming.add_argument("--json", action="store_true")
+    search = cmds.add_parser("search", help="find text in records and tracked Markdown pages")
+    search.add_argument("query")
+    search.add_argument("--json", action="store_true")
     new = cmds.add_parser("new", help="register a formal document")
     new.add_argument("type", choices=STATES)
     new.add_argument(
@@ -686,7 +689,8 @@ def main():
             initialize(root, args.dry_run, read_all, args.planning, args.execution)
             return
         staged = args.action == "check" and args.staged
-        if staged:
+        querying = args.action == "search"
+        if staged or querying:
             require(
                 not journal_path(root).exists(), "finish the pending record transaction before committing"
             )
@@ -694,12 +698,13 @@ def main():
             recover(root)
         tree = git(root, "write-tree") if staged else None
         register = discover(root, tree=tree)
+        snapshot = discovery.Snapshot(root, register) if querying else None
         parents = checked_parents(root)
         scaffold = {}
         if staged:
             index, format_version = read_staged(root, tree, register, validate)
         else:
-            index = read_all(root, register)
+            index = read_all(root, register, snapshot.read_record if querying else Path.read_bytes)
             scaffold = read_scaffold(root, register)
             if args.action == "list" and args.markdown:
                 planning, primary = planning_selection(scaffold, index, register)
@@ -716,12 +721,15 @@ def main():
             if len(parents) > 1:
                 verify_relocation_merge(root, parent_revisions(root), tree)
             require(
-                args.action in ("check", "list", "show"),
+                querying or args.action in ("check", "list", "show"),
                 "commit the complete relocation before changing records",
             )
         for parent in parents:
             for uid, entry in parent.items():
                 preserve_approval(root, uid, entry, index.get(uid), parents if len(parents) > 1 else ())
+        if querying:
+            discovery.display(snapshot, graph, args)
+            return
         ours = parents[0]
         if args.action in ("check-merge", "renumber-draft"):
             require(

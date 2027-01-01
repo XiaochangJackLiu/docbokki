@@ -1,0 +1,87 @@
+"""Search and navigate a real register without writing to the checkout."""
+
+import json
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from hooks import run
+
+from docbokki.discovery import Snapshot
+
+
+def discovery(tmp, cli):
+    repo = tmp / "source"
+    repo.mkdir()
+
+    def cmd(*args, error=None):
+        return run(repo, cli, *args, error=error)
+
+    def view(*args):
+        return json.loads(cmd(*args, "--json"))
+
+    run(repo, "git", "init", "-qb", "main")
+    cmd("init")
+    feature = cmd("new", "feature", "--title", "Publish wheel", "--text", "Check TestPyPI")
+    docs = repo / "docs"
+    doc = next(docs.glob("features/*/F-*.md"))
+    page = docs / "publish.md"
+    page.write_text("---\nprivate: frontonly\n---\n# TestPyPI\n\nCafe\u0301\n", encoding="utf-8")
+    (docs / "a.md").write_text("# Example\n\n~~~sh\nTestPyPI\n~~~\n")
+    (docs / ".hidden.md").write_text("TestPyPI\n")
+    (docs / "bad.md").write_bytes(b"\xff")
+    (docs / "gone.md").write_text("TestPyPI")
+    if os.name != "nt":
+        (docs / "external.md").symlink_to(page)
+    run(repo, "git", "add", "docs")
+    run(repo, "git", "commit", "-qm", "Initial register")
+    (docs / "personal.md").write_text("TestPyPI")
+    index = repo / ".git/index"
+    before = index.read_bytes()
+    result = view("search", "testpypi")
+    assert not result["dirty"] and result["revision"] == run(repo, "git", "rev-parse", "HEAD")
+    assert [i["path"] for i in result["results"]] == [
+        "docs/publish.md",
+        "docs/a.md",
+        doc.relative_to(repo).as_posix(),
+        "docs/gone.md",
+    ]
+    assert result["results"][0]["line"] == 4 and result["results"][1]["line"] == 4
+    assert result["warnings"] == [dict(code="invalid_utf8", path="docs/bad.md")]
+    assert view("search", feature.lower())["results"][0]["match"] == "id"
+    assert view("search", "CAFÉ")["results"][0]["line"] == 6
+    assert not view("search", "frontonly")["results"]
+    assert "No results." in cmd("search", ".*")
+    cmd("search", " ", error="nonblank")
+    clone = tmp / "clone"
+    run(tmp, "git", "clone", "-q", "--no-local", repo, clone)
+    assert json.loads(run(clone, cli, "search", "testpypi", "--json")) == result
+    assert run(clone, cli, "search", "testpypi") == cmd("search", "testpypi")
+    assert index.read_bytes() == before
+    snapshot = Snapshot(repo, Path("docs"))
+    (docs / "gone.md").unlink()
+    try:
+        snapshot.finish()
+    except ValueError as exc:
+        assert "retry" in str(exc)
+    else:
+        raise AssertionError("mixed snapshots")
+    page.write_bytes(b"# Amended\n\nchanged\x1b[31m\n")
+    changed = view("search", "changed")
+    assert changed["dirty"] and changed["results"][0]["line"] == 3
+    assert changed["warnings"][-1] == dict(code="unreadable", path="docs/gone.md")
+    assert "\x1b" not in cmd("search", "changed")
+    previous = doc.read_bytes()
+    doc.write_bytes(b"broken")
+    assert not cmd("search", "changed", "--json", error="front matter")
+    doc.write_bytes(previous)
+    print("PASS literal Unicode search, clean clones, scope, warnings, source lines and read-only index")
+
+
+if __name__ == "__main__":
+    with TemporaryDirectory() as directory:
+        discovery(
+            Path(directory),
+            Path(sys.executable).parent / ("docbokki.exe" if os.name == "nt" else "docbokki"),
+        )
