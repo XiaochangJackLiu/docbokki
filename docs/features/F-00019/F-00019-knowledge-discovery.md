@@ -27,6 +27,18 @@ evidence:
   commit: 0192aab0bd0fa5d2bd4dda55b5fde5af86dbcf113342dad62650040b23dc9685
   path: tests/discovery.py
   command: uv run --locked python tests/discovery.py
+- stage: acceptance
+  commit: 90117867a8bccd2465845bde88277a41d91863b682d7ac2fbc06c2c234677aaf
+  path: tests/native_ci.py
+  command: uv run --locked python tests/native_ci.py darwin
+- stage: acceptance
+  commit: 88a23e6a645f819705b6e367124c5cf270ed431780e7b17d0c19c69249c104c3
+  path: tests/handoff.py
+  command: uv run --locked python tests/handoff.py
+- stage: acceptance
+  commit: 90117867a8bccd2465845bde88277a41d91863b682d7ac2fbc06c2c234677aaf
+  path: tests/run.sh
+  command: sh tests/run.sh origin/main
 ---
 
 # Find a procedure and trace it to its Features
@@ -74,3 +86,15 @@ The v2, v3 and v4 upgrade checks passed. An ordinary Guide-like title stayed rea
 ### Acceptance 5
 
 Search ordering, Unicode, private-file exclusion, symlink ancestors, changed inputs, staged conflicts and citation grouping passed. In two additional clean clones of this repository, search found TestPyPI at release-runbook.md line 72. Backlinks for both release Features cited lines 3 and 63. Looking up the runbook found both release notes and the product vision. Terminal and JSON output agreed across clones and register files and Git index bytes were unchanged.
+
+### Acceptance 6
+
+After the independent review, both installed distributions passed on macOS, including Guide review and backlink queries. The release archive matched the checkout byte for byte after aligning the coverage settings with the build format. In two clean project clones, both renderers agreed on all four lookups and left the index and register unchanged.
+
+### Acceptance 7
+
+Restoring the previous active Plan together with its matching index after a committed reopening failed validation in both the worktree and staged tree. The fresh review and handoff passed. This additional regression covers the same review history check as Guides.
+
+### Acceptance 8
+
+The full macOS regression suite passed with 27 unit tests. It covered 387 of 391 changed executable Python lines (98.98%). The unit-only sample covered 68.54% and was rejected by the 90% gate. Regression tests reproduce stale Guide receipts, collisions in existing directories, cross-field Markdown references and incorrect source lines. Upgrade rollback passed on v2, v3 and v4.
