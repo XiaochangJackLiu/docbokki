@@ -40,7 +40,7 @@
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
 - [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — accepted
 - [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — delivered
-- [F-00020 Explain a Feature change with cited context](features/F-00020/F-00020-agent-context.md "F-00020") — active
+- [F-00020 Explain a Feature change with cited context](features/F-00020/F-00020-agent-context.md "F-00020") — delivered
 
 ## Designs
 
