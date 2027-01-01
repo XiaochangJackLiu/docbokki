@@ -172,7 +172,8 @@ class Page:
             self.start = self.lines.index("---", 1) + 1
         self.tokens = PARSER.parse("\n".join(self.lines[self.start :]))
         self.title = Path(self.path).name
-        self.title_line = self.start
+        # A filename match still needs a real line when the page has only front matter.
+        self.title_line = self.start if any(self.lines[self.start :]) else 0
         for i, token in enumerate(self.tokens):
             if token.type == "heading_open" and token.tag == "h1":
                 self.title = self.tokens[i + 1].content

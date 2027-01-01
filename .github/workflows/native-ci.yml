@@ -52,12 +52,17 @@ jobs:
       - name: Install locked dependencies
         id: sync
         run: uv sync --locked --managed-python
+      - name: Windows unit tests
+        if: runner.os == 'Windows'
+        run: uv run --locked python -m unittest discover -s tests/unit
       - name: Build and exercise the native wheel
         run: uv run --locked --managed-python python tests/native_ci.py ${{ matrix.platform }}
       - name: POSIX regression suite and real commit hooks
         if: runner.os != 'Windows'
         shell: bash
-        run: sh tests/run.sh
+        env:
+          COVERAGE_BASE: ${{ runner.os == 'Linux' && (github.event.pull_request.base.sha || github.event.before) || '' }}
+        run: sh tests/run.sh "$COVERAGE_BASE"
       - name: Windows architecture, design and branch allocations
         if: "!cancelled() && runner.os == 'Windows' && steps.sync.outcome == 'success'"
         shell: pwsh

@@ -5,3 +5,7 @@ __pycache__/
 /.docbokki-stage-*/
 /dist/
 .ruff_cache/
+
+/.coverage
+/.coverage.*
+/coverage.xml
