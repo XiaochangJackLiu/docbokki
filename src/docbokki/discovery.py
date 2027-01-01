@@ -197,21 +197,27 @@ def search(pages, query):
     return dict(query=query, results=sum(groups.values(), []))
 
 
+def field_lines(page):
+    """Pair each validated Markdown field with its zero-based starting line."""
+    line = page.title_line
+    for i, text in enumerate(body_fields(page.record)):
+        if i == 1:
+            line += 4 if page.record["type"] == "term" else 2
+        elif i >= 2:
+            # The first note also follows the Verification notes heading.
+            line += 6 if i == 2 else 4
+        yield line, text
+        line += text.count("\n")
+
+
 def links(page):
     if page.record:
         # Match the field boundaries used by validation. A reference definition in a
         # note cannot resolve a label in the title, body or another note.
-        line = page.title_line
-        for i, text in enumerate(body_fields(page.record)):
-            if i == 1:
-                line += 4 if page.record["type"] == "term" else 2
-            elif i >= 2:
-                # The first note also follows the Verification notes heading.
-                line += 6 if i == 2 else 4
+        for line, text in field_lines(page):
             for link in references(text)[0]:
                 if link.line is not None:
                     yield link.href, link.target, line + link.line, link.section, link.first
-            line += text.count("\n")
         return
     for token in page.tokens:
         if token.type != "inline":

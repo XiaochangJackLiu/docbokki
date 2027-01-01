@@ -28,6 +28,7 @@ run_python_test tests/ontology_rules.py
 run_python_test tests/execution_upgrade.py
 run_python_test tests/discovery.py
 run_python_test tests/guides.py
+run_python_test tests/feature_context.py
 run_python_test tests/tasks.py
 run_python_test tests/handoff.py
 sh tests/smoke.sh

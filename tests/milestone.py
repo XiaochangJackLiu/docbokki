@@ -16,7 +16,7 @@ def goal(repo, uid):
     return json.loads(cli(repo, "milestone", uid, "--json"))
 
 
-def accept(repo, uid):
+def accept(repo, uid, command="git show HEAD:artifact.txt"):
     cli(repo, "state", uid, "active")
     proof = ["--commit", "HEAD", "--path", "artifact.txt"]
     cli(repo, "evidence", uid, "delivery", *proof, "--note", "Fixture artifact.")
@@ -27,7 +27,7 @@ def accept(repo, uid):
         "acceptance",
         *proof,
         "--command",
-        "git show HEAD:artifact.txt",
+        command,
         "--note",
         "Matched the expected contents.",
     )

@@ -12,6 +12,7 @@
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — completed
 - [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — completed
 - [M-00005 0.6.0 — Find and trace a procedure](milestones/M-00005-0-6-discovery.md "M-00005") — active
+- [M-00007 0.7.0 — Explain a change from its sources](milestones/M-00007-0-7-context.md "M-00007") — active
 
 ## Architecture
 
@@ -39,6 +40,7 @@
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
 - [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — accepted
 - [F-00019 Find a procedure and trace it to its Features](features/F-00019/F-00019-knowledge-discovery.md "F-00019") — delivered
+- [F-00020 Explain a Feature change with cited context](features/F-00020/F-00020-agent-context.md "F-00020") — delivered
 
 ## Designs
 
@@ -48,6 +50,7 @@
 - [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
 - [DS-00005 Search and backlinks in a single checkout](design/DS-00005-discovery-queries.md "DS-00005") — active
 - [DS-00006 Guide lifecycle and register opt-in](design/DS-00006-guide-lifecycle.md "DS-00006") — active
+- [DS-00007 Build a bounded Feature context with citations](design/DS-00007-feature-context.md "DS-00007") — active
 
 ## Decisions
 
