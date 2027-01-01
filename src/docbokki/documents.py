@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.rules_inline.link import link as parse_link
 
 from .ontology import FOLDERS, PREFIX, RECORDS, kinds
 
@@ -36,7 +37,21 @@ FRONT_FIELDS = (
     "evidence",
     "invalidated_attempts",
 )
+
+
+def located_link(state, silent):
+    # CommonMark reports the block's line range. Keep the opening bracket's
+    # offset too, even when the paragraph or link spans multiple lines.
+    start, first = state.pos, len(state.tokens)
+    matched = parse_link(state, silent)
+    if matched and not silent:
+        opening = next(t for t in state.tokens[first:] if t.type == "link_open")
+        opening.meta["line"] = state.src.count("\n", 0, start)
+    return matched
+
+
 MD = MarkdownIt("commonmark")
+MD.inline.ruler.at("link", located_link)
 
 
 def require(condition, message):
@@ -121,12 +136,19 @@ class Link:
     href: str
     target: str
     label: str
+    line: int | None = None
+    section: str | None = None
+    first: bool = False
 
 
 @lru_cache(maxsize=1024)
 def references(text):
     links, plain = [], []
-    for token in MD.parse(text):
+    section = None
+    tokens = MD.parse(text)
+    for i, token in enumerate(tokens):
+        if token.type == "heading_open" and token.level == 0:
+            section = tokens[i + 1].content if token.tag == "h2" else None
         require(token.type != "html_block", "use Markdown links; raw HTML is unsupported")
         if token.type != "inline":
             continue
@@ -136,7 +158,16 @@ def references(text):
             if child.type == "link_open":
                 opening, label = child, []
             elif child.type == "link_close":
-                links.append(Link(opening.attrGet("href"), opening.attrGet("title") or "", "".join(label)))
+                links.append(
+                    Link(
+                        opening.attrGet("href"),
+                        opening.attrGet("title") or "",
+                        "".join(label),
+                        token.map[0] + opening.meta.get("line", 0),
+                        section,
+                        opening is token.children[0],
+                    )
+                )
                 opening = None
             elif child.type == "text":
                 (label if opening else plain).append(child.content)

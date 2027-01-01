@@ -9,10 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from markdown_it import MarkdownIt
-from markdown_it.rules_inline.link import link
-
-from .documents import location, require, typed_title
+from .documents import MD, body_fields, location, references, require, typed_title
 from .git import git, head
 from .ontology import RULES
 from .project import INDEX, scaffold_contents
@@ -20,19 +17,6 @@ from .project import INDEX, scaffold_contents
 CHANGED = "checkout changed during discovery, please retry"
 
 
-def located_link(state, silent):
-    # CommonMark reports the block's line range. Keep the opening bracket's
-    # offset too, even when the paragraph or link spans multiple lines.
-    start, first = state.pos, len(state.tokens)
-    matched = link(state, silent)
-    if matched and not silent:
-        opening = next(t for t in state.tokens[first:] if t.type == "link_open")
-        opening.meta["line"] = state.src.count("\n", 0, start)
-    return matched
-
-
-PARSER = MarkdownIt("commonmark")
-PARSER.inline.ruler.at("link", located_link)
 RELATION_NAMES = {rule["binding"]: name for name, rule in RULES["relations"].items() if "binding" in rule}
 SECTIONS = {
     ("guide", "Documents"): "documented_features",
@@ -170,7 +154,7 @@ class Page:
         self.start = 0
         if self.lines[0] == "---" and "---" in self.lines[1:]:
             self.start = self.lines.index("---", 1) + 1
-        self.tokens = PARSER.parse("\n".join(self.lines[self.start :]))
+        self.tokens = MD.parse("\n".join(self.lines[self.start :]))
         self.title = Path(self.path).name
         # A filename match still needs a real line when the page has only front matter.
         self.title_line = self.start if any(self.lines[self.start :]) else 0
@@ -200,8 +184,11 @@ def search(pages, query):
     for page in pages.values():
         if folded(page.record.get("uid", "")) == needle:
             groups["id"].append(page.row(page.title_line, match="id"))
-        elif needle in folded(page.title):
-            groups["title"].append(page.row(page.title_line, match="title"))
+            continue
+        for offset, line in enumerate(page.title.split("\n")):
+            if needle in folded(line):
+                groups["title"].append(page.row(page.title_line + offset, match="title"))
+                break
         else:
             for i in range(page.start, len(page.lines)):
                 if needle in folded(page.lines[i]):
@@ -211,15 +198,28 @@ def search(pages, query):
 
 
 def links(page):
-    section = None
-    for i, token in enumerate(page.tokens):
-        if token.type == "heading_open" and token.level == 0:
-            section = page.tokens[i + 1].content if token.tag == "h2" else None
+    if page.record:
+        # Match the field boundaries used by validation. A reference definition in a
+        # note cannot resolve a label in the title, body or another note.
+        line = page.title_line
+        for i, text in enumerate(body_fields(page.record)):
+            if i == 1:
+                line += 4 if page.record["type"] == "term" else 2
+            elif i >= 2:
+                # The first note also follows the Verification notes heading.
+                line += 6 if i == 2 else 4
+            for link in references(text)[0]:
+                if link.line is not None:
+                    yield link.href, link.target, line + link.line, link.section, link.first
+            line += text.count("\n")
+        return
+    for token in page.tokens:
         if token.type != "inline":
             continue
-        for pos, child in enumerate(token.children):
+        for child in token.children:
             if child.type == "link_open" and "line" in child.meta:
-                yield child, page.start + token.map[0] + child.meta["line"], section, pos == 0
+                line = page.start + token.map[0] + child.meta["line"]
+                yield child.attrGet("href"), child.attrGet("title") or "", line, None, False
 
 
 def destination(source, href):
@@ -267,17 +267,20 @@ def backlinks(pages, graph, target, warnings):
     require(target in graph.records or target in pages, f"unknown backlink target {clean(target)}")
     rows = {}
     for name, page in pages.items():
-        for token, line, section, first in links(page):
-            path = destination(name, token.attrGet("href"))
+        for href, title, line, section, first in links(page):
+            path = destination(name, href)
             if path not in pages:
                 continue
             actual = pages[path].record.get("uid", path)
-            title = token.attrGet("title") or ""
             if typed_title(title, graph.enabled) and title != actual:
                 warnings.append(dict(code="mismatched_id", path=name, line=line + 1))
                 continue
             if actual != target:
                 continue
+            if page.record and actual not in graph.records:
+                uid = page.record["uid"]
+                if ("file", uid, href) not in graph.targets("local_links", uid):
+                    continue
             kind = relation(graph, page, target, section, first)
             if not kind:
                 continue

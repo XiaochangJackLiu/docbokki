@@ -34,6 +34,12 @@ class Search(unittest.TestCase):
         self.assertEqual([(r["match"], r["line"]) for r in rows], [("id", 5), ("title", 3), ("body", 3)])
         self.assertEqual(rows[0]["excerpt"], "# Cache")
 
+    def test_multiline_title_cites_the_matching_line(self):
+        page = d.Page("docs/a.md", {}, "Release\nProcedure\n=========\n")
+        row = d.search({page.path: page}, "procedure")["results"][0]
+        self.assertEqual((row["match"], row["line"], row["excerpt"]), ("title", 2, "Procedure"))
+        self.assertEqual(d.search({page.path: page}, "Release\nProcedure")["results"], [])
+
     def test_normalize_for_matching_only(self):
         text = "Straße / Cafe\u0301"
         page = d.Page("docs/a.md", {}, f"---\r\nkey: secret\r\n---\r\n# Title\r\n~~~\r\n{text}\r\n~~~")
@@ -104,6 +110,49 @@ class Backlinks(unittest.TestCase):
         self.assertEqual([r["path"] for r in rows], ["docs/a.md"])
         with self.assertRaisesRegex(ValueError, "unknown backlink"):
             d.backlinks(self.pages, self.graph, "docs/d.md", [])
+
+    def test_formal_reference_definitions_cannot_cross_fields(self):
+        title = "[more][page]"
+        body = "[page]: ../../extra.md"
+        data = dict(feature(), title=title, text=body)
+        self.pages[PATH] = d.Page(PATH, data, f"# {title}\n\n{body}")
+        self.add("docs/extra.md", "More")
+        graph = Graph({FEATURE: data}, 5)
+        self.assertEqual(graph.targets("local_links", FEATURE), [])
+        self.assertEqual(d.backlinks(self.pages, graph, "docs/extra.md", [])["results"], [])
+
+    def test_formal_citation_uses_first_valid_occurrence_including_evidence(self):
+        title = "[more][page]"
+        body = "[page]: ../../extra.md\n\nSee\n[real][page]."
+        note = "Tested [file](../../extra.md)."
+        data = dict(
+            feature(),
+            title=title,
+            text=body,
+            evidence=[dict(note=note, stage="delivery", commit="abc", path="file")],
+        )
+        text = f"# {title}\n\n{body}\n\n## Verification notes\n\n### Delivery 1\n\n{note}"
+        self.pages[PATH] = d.Page(PATH, data, text)
+        self.add("docs/extra.md", "More")
+        graph = Graph({FEATURE: data}, 5)
+        row = d.backlinks(self.pages, graph, "docs/extra.md", [])["results"][0]
+        self.assertEqual((row["relation"], row["line"], row["occurrences"]), ("cites_file", 6, 2))
+        self.assertEqual(row["excerpt"], "[real][page].")
+
+    def test_locations_in_term_definition_and_second_evidence_note(self):
+        term = dict(feature(), type="term", uid="T-00001", text="See [page](../file.md).")
+        term_page = d.Page(
+            "docs/terms/T-00001-term.md", term, "# Cache\n\n## Definition\n\n" + term["text"]
+        )
+        self.assertEqual([term_page.lines[i] for _, _, i, _, _ in d.links(term_page)], [term["text"]])
+        note = "Read [this](../../file.md)."
+        data = dict(feature(), evidence=[{"note": "first\nline"}, {"note": note}])
+        text = (
+            "# Cache\n\nBody\n\n## Verification notes\n\n### Delivery 1\n\nfirst\nline\n\n### Acceptance 2\n\n"
+            + note
+        )
+        page = d.Page(PATH, data, text)
+        self.assertEqual([page.lines[i] for _, _, i, _, _ in d.links(page)], [note])
 
     def test_design_and_supporting_file_are_different_edges(self):
         design = dict(feature(), uid="DS-00001", type="design", links=[FEATURE])
