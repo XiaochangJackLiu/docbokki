@@ -11,6 +11,7 @@
 
 - [M-00001 0.4 — Plan a release in Git](milestones/M-00001-0-4-release-planning.md "M-00001") — active
 - [M-00003 0.5.0 — Resume work from a clean checkout](milestones/M-00003-0-5-execution.md "M-00003") — planned
+- [M-00007 0.7.0 — Explain a change from its sources](milestones/M-00007-0-7-context.md "M-00007") — planned
 
 ## Architecture
 
@@ -36,6 +37,7 @@
 - [F-00015 Plan work with multiple roadmaps and one primary](features/F-00015/F-00015-roadmaps.md "F-00015") — accepted
 - [F-00016 Track shared Milestone scope and confirm completion](features/F-00016/F-00016-milestones.md "F-00016") — accepted
 - [F-00017 Resume work from a Plan and its Tasks](features/F-00017/F-00017-execution-handoff.md "F-00017") — delivered
+- [F-00020 Explain a Feature change with cited context](features/F-00020/F-00020-agent-context.md "F-00020") — planned
 
 ## Designs
 
@@ -43,6 +45,7 @@
 - [DS-00002 Milestone membership, progress and completion](design/DS-00002-milestone-scope.md "DS-00002") — active
 - [DS-00003 Plan order, Task dependencies and verified handoffs](design/DS-00003-plan-task-handoff.md "DS-00003") — draft
 - [DS-00004 Run document validation from the bundled ontology](design/DS-00004-ontology-runtime.md "DS-00004") — draft
+- [DS-00007 Build a bounded Feature context with citations](design/DS-00007-feature-context.md "DS-00007") — draft
 
 ## Decisions
 
