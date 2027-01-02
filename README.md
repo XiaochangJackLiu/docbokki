@@ -27,7 +27,9 @@ Use docbokki to write down what a feature should do, why you chose an approach a
 
 For a project that already uses docbokki, start at its `docs/index.md` to browse by title and state. See [docbokki’s own index](docs/index.md) for an example.
 
-**Starting a new project?** Start with a single Feature. Five types are available by default. [Enable planning](#plan-a-release) for seven. [Enable execution](#hand-off-unfinished-work) for [nine document types](#nine-document-types). The [0.6 preview](#find-a-procedure) adds search, backlinks and an optional tenth type, Guide. The [0.7 preview](#trace-a-feature) brings the sources for one Feature together.
+**Starting a new project?** Start with one Feature. Five of the [ten document types](#ten-document-types) are available by default. [Planning](#plan-a-release) brings the total to seven, [execution](#hand-off-unfinished-work) to nine and [Guides](#give-a-procedure-its-own-review-history) to ten.
+
+**Joining an existing project?** [Find a procedure](#find-a-procedure) or [trace a Feature](#trace-a-feature) to its Designs, Decisions and evidence. These queries work without a register upgrade.
 
 ## Quickstart
 
@@ -40,11 +42,11 @@ Start in **your own Git repository** with full history. You’ll need [Git](http
 ### 1. Install the CLI
 
 ```sh
-uv tool install --python 3.13 'docbokki==0.5.0'
+uv tool install --python 3.13 'docbokki==0.7.0'
 docbokki --version
 ```
 
-Expect `docbokki 0.5.0`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
+Expect `docbokki 0.7.0`. The CLI requires CPython 3.13.5 or later in the 3.13 series. If your shell can’t find `docbokki`, run `uv tool update-shell` and open a new terminal.
 
 ### 2. Initialize your project
 
@@ -87,24 +89,24 @@ Commit the files together and share the Feature link in your pull request. A rev
 
 ## Work with a coding agent
 
-The optional docbokki skill teaches a coding agent to follow the same links and check its work. Install the CLI first, then run [GitHub CLI](https://cli.github.com/manual/gh_skill_install) from your project root.
+The optional docbokki skill teaches a coding agent to follow links and check its work. Install the CLI first. For Codex, use [GitHub CLI](https://cli.github.com/manual/gh_skill_install) from your project root to install the matching version.
 
 ```sh
-gh skill install XiaochangJackLiu/docbokki --allow-hidden-dirs
+gh skill install XiaochangJackLiu/docbokki docbokki@v0.7.0 --allow-hidden-dirs --agent codex
 ```
-
-Select **docbokki**, choose your agent, then choose **Project**. Use Space to toggle a selection and Enter to confirm. The flag lets GitHub CLI find the skill in [`.agents/skills/docbokki/`](.agents/skills/docbokki/).
 
 <details>
-<summary>Install the matching version for Codex without prompts</summary>
+<summary>Choose another agent interactively</summary>
 
 ```sh
-gh skill install XiaochangJackLiu/docbokki docbokki@v0.5.0 --allow-hidden-dirs --agent codex
+gh skill install XiaochangJackLiu/docbokki docbokki@v0.7.0 --allow-hidden-dirs
 ```
 
-Check that the version in `.agents/skills/docbokki/SKILL.md` matches `docbokki --version` and that the agent can run `docbokki`.
+Choose your agent and select **Project**. The flag lets GitHub CLI find the skill in [`.agents/skills/docbokki/`](.agents/skills/docbokki/).
 
 </details>
+
+Check that the version in the installed `SKILL.md` matches `docbokki --version` and that your agent can run `docbokki`.
 
 After the quickstart, try this prompt.
 
@@ -117,14 +119,17 @@ After the quickstart, try this prompt.
 | Browse records by ID, state and title | `docbokki list` |
 | Read a record as Markdown | `docbokki show F-00001` |
 | Read the same record as JSON | `docbokki show F-00001 --json` |
+| Find a phrase in the register | `docbokki search "CSV"` |
+| See which documents link to a Feature | `docbokki backlinks F-00001` |
+| Trace a Feature to its sources and evidence | `docbokki context F-00001 --json` |
 | Validate the files staged for commit | `docbokki check --staged` |
 | See the options for a command | `docbokki new --help` |
 
 <a id="seven-document-types"></a>
 
-### Nine document types
+<a id="nine-document-types"></a>
 
-The released 0.5.0 CLI supports the following types.
+### Ten document types
 
 Choose the document that answers the question your team needs to settle.
 
@@ -139,6 +144,7 @@ Choose the document that answers the question your team needs to settle.
 | Milestone (`M`, optional) | Which features must we accept to meet the goal? | Accept CSV export and saved filters for the reporting release. |
 | Plan (`P`, v4) | What order should we try? | Verify the export before recording a tutorial. |
 | Task (`TK`, v4) | What action can I verify and hand off? | Check the first line against the expected headings. |
+| Guide (`G`, v5) | How do we carry out and verify a procedure? | Follow the reviewed steps for checking an exported CSV file. |
 
 See the [record guide](.agents/skills/docbokki/references/records.md) for link syntax, review and approval of a specific revision.
 
@@ -154,14 +160,14 @@ See the [record guide](.agents/skills/docbokki/references/records.md) for link s
 
 ## Find a procedure
 
-**0.6 preview.** The examples in this section use a full clone of this branch and its development CLI. The published 0.5.0 package does not include these commands.
+In the CSV project from the quickstart, try `docbokki search "CSV"` and `docbokki backlinks F-00001` to find the Design that describes the export.
 
-Imagine you need to rehearse a release and all you remember is “TestPyPI”. From the root of the docbokki clone, run the following commands.
+Imagine you need to rehearse a release and all you remember is “TestPyPI”. From the root of a full clone of docbokki, run the following commands.
 
 ```sh
-uv run --locked docbokki search TestPyPI
-uv run --locked docbokki backlinks F-00013
-uv run --locked docbokki backlinks docs/features/F-00013/release-runbook.md --json
+docbokki search TestPyPI
+docbokki backlinks F-00013
+docbokki backlinks docs/features/F-00013/release-runbook.md --json
 ```
 
 1. Find **Release a reviewed version** in the search results. Open the [runbook](docs/features/F-00013/release-runbook.md) at the reported line. Its first paragraph links to [release automation](docs/features/F-00013/F-00013-release-automation.md).
@@ -175,19 +181,17 @@ Search accepts a literal phrase or ID and ignores case. It checks formal records
 Keep ordinary instructions in place if you only need to find them. Choose a **Guide** when maintainers need to approve, revise or retire a procedure independently. For example, a team may revise how it checks exported CSV files while the export Feature stays accepted.
 
 <details>
-<summary>Try a Guide in a disposable project with the development CLI</summary>
+<summary>Try a Guide in a disposable project</summary>
 
-From the docbokki clone, use a POSIX shell. This example keeps the project separate from the source checkout.
+With the CLI installed, open a POSIX shell and create a temporary Git project.
 
 ```sh
-uv sync --locked
-cli="$PWD/.venv/bin/docbokki"
 cd "$(mktemp -d)"
 git init
-"$cli" init
-"$cli" new feature --title "Export reports as CSV" --text "Include column headings."
-"$cli" init --guides --dry-run
-"$cli" init --guides
+docbokki init
+docbokki new feature --title "Export reports as CSV" --text "Include column headings."
+docbokki init --guides --dry-run
+docbokki init --guides
 ```
 
 Save the following as `verify.md` in the temporary project.
@@ -209,25 +213,25 @@ The first line should be name,total. The next line should contain the first orde
 ```
 
 ```sh
-"$cli" new guide --title "Verify CSV exports" --body-file verify.md --feature F-00001
-"$cli" backlinks F-00001
-"$cli" show G-00001
-"$cli" check
+docbokki new guide --title "Verify CSV exports" --body-file verify.md --feature F-00001
+docbokki backlinks F-00001
+docbokki show G-00001
+docbokki check
 ```
 
 The Guide appears as a draft with a `documents` link to the Feature. Commit the register and review the Guide before activating that exact revision. The [record reference](.agents/skills/docbokki/references/records.md#guides) explains the lifecycle.
 
 </details>
 
-**Before using Guides in a shared project**, upgrade every CLI, skill and CI job to a version supporting register v5. Version 0.5.0 cannot read v5. In an existing v2, v3 or v4 `docs/` register, preview with `docbokki init --guides --dry-run`, resolve any conflicts, then run `docbokki init --guides` and commit the settings and attributes together. Existing procedures stay in place.
+**Before using Guides in a shared project**, upgrade every CLI, skill and CI job to 0.7.0 or later. Version 0.5.0 cannot read v5. In an existing v2, v3 or v4 `docs/` register, preview with `docbokki init --guides --dry-run`, resolve any conflicts, then run `docbokki init --guides` and commit the settings and attributes together. Existing procedures stay in place.
 
 ## Trace a Feature
 
-**0.7 preview.** Should a paused Task restart automatically? Try this in a full clone of docbokki with the development CLI. The query works on existing registers without an upgrade.
+Should a paused Task restart automatically? Try this in a full clone of docbokki with the installed CLI. The query works on existing registers without an upgrade.
 
 ```sh
-uv run --locked docbokki context F-00017
-uv run --locked docbokki context F-00017 --json
+docbokki context F-00017
+docbokki context F-00017 --json
 ```
 
 1. Start with the [handoff Feature](docs/features/F-00017/F-00017-execution-handoff.md). It was accepted. Its receipt identifies the reviewed commit and file.
@@ -330,7 +334,7 @@ The [Milestone guide](.agents/skills/docbokki/references/records.md#milestones) 
 
 Use a Task to leave a verifiable next step for another contributor or agent. Add a Plan when the order matters across Tasks.
 
-**Upgrade every CLI and CI job to 0.5.0 before enabling execution.** Install the [CLI](#install-the-cli) and, if you use an agent, the [matching skill](#work-with-a-coding-agent). Older clients cannot validate register v4. Installing 0.5.0 keeps existing registers unchanged.
+**Upgrade every CLI and CI job to 0.5.0 or later before enabling execution.** Install the [CLI](#install-the-cli) and, if you use an agent, the [matching skill](#work-with-a-coding-agent). Older clients cannot validate register v4. Installing 0.7.0 keeps existing registers unchanged.
 
 In the CSV project from the quickstart, preview the upgrade and then enable execution. Both v2 and v3 can upgrade directly. No Roadmap or Milestone is required.
 
@@ -401,7 +405,7 @@ uv run --locked ruff format --check src scripts tests
 uv run --locked ruff check src scripts tests
 sh tests/run.sh
 uv build
-uvx --from ./dist/docbokki-0.5.0-py3-none-any.whl docbokki --version
+uvx --from ./dist/docbokki-0.7.0-py3-none-any.whl docbokki --version
 ```
 
 The hooks check staged Python files, whitespace, conflict markers and the staged register. They report errors without editing files. To install your checkout locally, run `uv tool install --python 3.13 .`.

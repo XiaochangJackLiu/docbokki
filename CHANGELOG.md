@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.7.0
+
+Find the instructions behind a change and verify what the team reviewed. Try `docbokki search "CSV"` in your project, then use `docbokki context F-00001` with one of your Feature IDs. Existing projects can use all three queries without migration.
+
 - [Trace a Feature](README.md#trace-a-feature) with `docbokki context FEATURE` or `--json`. Follow cited Designs, Decisions, Guides and Milestones with their review states. Inspect the original evidence commit, file and recorded command without executing it. Both views report omissions and work without a register upgrade.
-- [Find a procedure](README.md#find-a-procedure) with `docbokki search` and trace direct citations and formal relationships with `docbokki backlinks`. Both offer terminal and JSON results with paths and source lines. Existing registers can use both without an upgrade.
-- Maintain procedures as Guides when they need independent review. Only active Guides are current instructions. Draft and retired Guides remain visible with their state.
+- [Find a procedure](README.md#find-a-procedure) with `docbokki search` and trace direct citations and formal relationships with `docbokki backlinks`. Both offer terminal and JSON results with paths and source lines.
+- Maintain procedures as [Guides](README.md#give-a-procedure-its-own-review-history) when they need independent review. Only active Guides are current instructions. Draft and retired Guides remain visible with their state.
 - Guide creation requires an explicit upgrade to register v5. Update every client and CI job before running `docbokki init --guides --dry-run` and then `docbokki init --guides` on an existing v2, v3 or v4 project. Older clients including 0.5.0 cannot validate v5. Ordinary runbooks keep their paths.
 
 ## 0.5.0

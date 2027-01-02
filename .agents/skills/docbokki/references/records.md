@@ -78,7 +78,7 @@ For a nonempty, fully accepted scope, review the committed goal and the evidence
 
 ## Plans and Tasks
 
-Execution requires an existing `docs/` register at v2 or v3, docbokki 0.5.0 on all clients and CI, and explicit project opt-in. Run `docbokki init --execution --dry-run`. Resolve reported collisions before applying `docbokki init --execution`. Commit the updated settings and LF rules. Version 4 includes planning capabilities. Version 0.4.0 cannot validate a v4 register. Existing approvals, ordinary Markdown and primary Roadmap selection stay in place. Use the matching CLI for every checkout and CI job.
+Execution requires an existing `docs/` register at v2 or v3, docbokki 0.5.0 or later on all clients and CI, and explicit project opt-in. Run `docbokki init --execution --dry-run`. Resolve reported collisions before applying `docbokki init --execution`. Commit the updated settings and LF rules. Version 4 includes planning capabilities. Version 0.4.0 cannot validate a v4 register. Existing approvals, ordinary Markdown and primary Roadmap selection stay in place. Use the matching CLI for every checkout and CI job.
 
 Tasks live in `docs/tasks/` and Plans in `docs/plans/`. For a Task body file, write the action in opening prose followed by `## Check` with a procedure and expected result. Create it with `docbokki new task --feature F-00001 --title "Check headings" --body-file headings.md`. Repeat `--depends-on ID` for prerequisites. The CLI writes the bound Feature and Prerequisites sections. Use `docbokki depend TK-00002 TK-00001` when the second Task needs the first. Append `--remove` to remove the prerequisite. A prose citation never blocks work.
 
@@ -97,13 +97,13 @@ Use `--command` instead of `--procedure` for a command you ran. Record failures 
 
 ## Discovery
 
-With a discovery-capable CLI, search from the target checkout. For example, in docbokki use `uv run --locked docbokki search TestPyPI --json`. Inspect `results`, `revision`, `dirty` and `warnings`. Literal matching ignores case and normalizes Unicode. Each file contributes its best hit, ranked by exact ID, title, then body. Code examples are searchable. Link extraction skips code examples. The current worktree supplies formal records and Git-tracked Markdown under the selected register. Private untracked pages, generated indexes, hidden paths and symlinks stay outside discovery.
+Search from the target checkout. For example, in docbokki use `uv run --locked docbokki search TestPyPI --json`. Inspect `results`, `revision`, `dirty` and `warnings`. Literal matching ignores case and normalizes Unicode. Each file contributes its best hit, ranked by exact ID, title, then body. Code examples are searchable. Link extraction skips code examples. The current worktree supplies formal records and Git-tracked Markdown under the selected register. Private untracked pages, generated indexes, hidden paths and symlinks stay outside discovery.
 
 Trace direct incoming links with `docbokki backlinks F-00013 --json` or `docbokki backlinks docs/features/F-00013/release-runbook.md --json`. Use the target project's IDs and paths elsewhere. Cite each source path and one-based line. Repeated links share an occurrence count. A supporting page has a path and no formal ID or review state. A citation cannot establish membership, approval or dependency. Report an empty result separately from an unreadable page or a failed register check.
 
 ## Feature context
 
-With the 0.7 development CLI in a full docbokki clone, compare `uv run --locked docbokki context F-00017` and `uv run --locked docbokki context F-00017 --json`. Substitute the target project’s Feature ID elsewhere. No register upgrade is required.
+In a full docbokki clone, compare `uv run --locked docbokki context F-00017` and `uv run --locked docbokki context F-00017 --json`. Substitute the target project’s Feature ID elsewhere. No register upgrade is required.
 
 1. Report `revision`, `dirty`, `warnings` and `omitted`. Follow each result’s `via` steps to the authored links, noting incoming edges. Verify the original text at the cited path and one-based line. The accepted Feature’s receipt identifies the reviewed commit and blob. It does not identify the reviewer.
 2. Open the paused row in `docs/design/DS-00003-plan-task-handoff.md` (line 58) and the explicit action in `docs/decisions/D-00002-records-and-views.md` (line 53). Report that the draft Design and proposed Decision call for explicit resume. Preserve disagreements. Only `current_guide` contains active procedures documenting this Feature. Other Guides and ordinary citations carry no such authority.
@@ -113,7 +113,7 @@ Both views follow at most two edges, show up to ten results per category and ten
 
 ## Guides
 
-Use ordinary Markdown until a shared procedure needs its own review history. Guide IDs start at `G-00001` under `docs/guides/`. Only opt in with project approval after every checkout and CI job supports v5. The 0.5.0 client cannot read v5. Preview with `docbokki init --guides --dry-run` on a v2, v3 or v4 register. Resolve conflicts before running `docbokki init --guides`. Commit the updated settings and scoped LF rules together. Legacy registers can use discovery without upgrading.
+Use ordinary Markdown until a shared procedure needs its own review history. Guide IDs start at `G-00001` under `docs/guides/`. Only opt in with project approval after every checkout and CI job uses docbokki 0.7.0 or later. The 0.5.0 client cannot read v5. Preview with `docbokki init --guides --dry-run` on a v2, v3 or v4 register. Resolve conflicts before running `docbokki init --guides`. Commit the updated settings and scoped LF rules together. Legacy registers can use discovery without upgrading.
 
 Write the audience and purpose in the introduction, then nonempty `## Prerequisites`, `## Procedure` and `## Verification` sections. Run `docbokki new guide --title "Verify CSV exports" --body-file verify.md --feature F-00001`. Repeat `--feature` as needed or supply the final `## Documents` flat list of bound Feature links in the file. Omit both to start with empty membership. Use `link GUIDE_ID FEATURE_ID` to add a member to a draft. Use `edit --body-file` with the complete body for removals. Only that final list defines the `documents` relation. A Guide never changes Feature acceptance.
 
